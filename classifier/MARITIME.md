@@ -1,8 +1,9 @@
 # Deploying the classifier to Maritime
 
-Maritime builds from a GitHub repo with a **Dockerfile at the repo root**.
-Memora's root is the Expo app, so the classifier is published to its own small
-deploy repo (step 1).
+Maritime builds from a GitHub repo with a **Dockerfile at the top**. Memora's
+top folder is the Expo app, so the classifier is published to its own branch,
+`classifier-deploy`, which holds only the contents of `classifier/`. The code
+is still edited here in `classifier/`; the branch only receives copies.
 
 ## Costs (check maritime.sh/billing before you start; prices can change)
 
@@ -15,66 +16,45 @@ deploy repo (step 1).
 - If you already have Maritime credits on your account, check on the billing
   page whether they cover the plan before adding a card.
 
-## 1. Make the deploy repo
+## 1. Publish the deploy branch
 
-Maritime builds from a repo with the `Dockerfile` at the top, so the
-classifier is published to its own small repo. The code stays in Memora's
-`classifier/` folder; this repo only receives copies of it.
-
-Create an empty GitHub repo named `memora-classifier`, then from the **Memora
-repo root**:
+From the **Memora repo root**:
 
 ```bash
-git remote add memora-classifier https://github.com/<you>/memora-classifier.git
 git subtree split --prefix classifier -b classifier-deploy
-git push memora-classifier classifier-deploy:main
+git push origin classifier-deploy
 ```
 
-After changing anything in `classifier/`, commit it in Memora and run the last
-two commands again (add `--force` to the push if it complains). Don't edit the
-deploy repo directly.
+After changing anything in `classifier/`, commit it, run both commands again
+(add `--force` to the push if it complains), then `maritime deploy
+memora-classifier`. Don't edit the `classifier-deploy` branch directly.
 
 ## 2. Install the Maritime CLI and sign in
 
-On Windows, run these in **Git Bash** or **WSL**. The installer is a shell script.
-
 ```bash
-curl -fsSL https://maritime.sh/install.sh | sh
+npm install -g maritime-cli          # Windows, macOS or Linux
 maritime onboard --json
 ```
 
 `onboard` prints a `step`:
-- `sign_in`: open the `url` it shows and enter the `code`.
-- `checkout`: this is the free-trial page that asks for a card (see Costs above).
-- `done`: it prints your API key **once**. Copy it into a password manager.
+- `sign_in`: open the `url` it shows and confirm the `code`.
+- `checkout`: the plan page, which asks for a card (see Costs above).
+- `done`: you're signed in; the CLI saves the login.
 
-After finishing each step in the browser, run `maritime onboard --wait --json`
-until it says `done`. If you signed up by email, click the verification link
-first.
-
-Keep the key out of code, git and chats. Set it in your terminal only:
-
-```bash
-export MARITIME_API_KEY=mk_...
-curl -s https://api.maritime.sh/api/v1/computers -H "Authorization: Bearer $MARITIME_API_KEY"
-```
-
-A list (even an empty one) means you're set up.
+After each step in the browser, run `maritime onboard --wait --json` until it
+says `done`. `maritime whoami` shows who you're signed in as.
 
 ## 3. Deploy
 
-```bash
-maritime create memora-classifier --repo https://github.com/<you>/memora-classifier
-```
-
-Pick **2 GB** of memory if it asks. The model needs about 1.2 GB.
-
-Set the secret that locks the API. Make up a long random string and keep it;
-the app needs the same value:
+Make up a long random string for `MEMORA_API_KEY` and keep it; the app needs
+the same value. Then:
 
 ```bash
-maritime env set memora-classifier MEMORA_API_KEY=<long-random-string> --reload
+maritime create memora-classifier   --repo https://github.com/nikuuun/Memora --branch classifier-deploy   --ram 2048 --port 8080 --public -e MEMORA_API_KEY=<long-random-string>
 ```
+
+`--public` gives it a URL the app can reach without a Maritime login; the API
+key is what keeps strangers out. The model needs about 1.2 GB, hence 2 GB.
 
 ## 4. Check it
 
@@ -84,7 +64,8 @@ maritime logs memora-classifier
 ```
 
 `chat` should answer "Memora classifier is running…". Then open
-`https://<its-url>/health` in a browser. The first build takes a few minutes
+`https://<its-url>/health` in a browser (the URL is `webUrl` in
+`maritime status memora-classifier`). The first build takes a few minutes
 because it downloads PyTorch and the model.
 
 ## 5. Connect the app

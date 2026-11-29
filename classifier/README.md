@@ -66,18 +66,17 @@ in git; it's your personal photos.
 ## 3. Deploy to Maritime
 
 The code lives here in `classifier/`. Maritime wants the `Dockerfile` at the
-top of a repo, so a one-line command publishes just this folder to a small
-deploy repo (`memora-classifier`). Full steps, including costs, are in
+top of a repo, so this folder is published to the `classifier-deploy` branch
+and Maritime builds from that. Full steps, including costs, are in
 [MARITIME.md](MARITIME.md). In short:
 
-1. Publish this folder to the deploy repo (from the Memora repo root):
+1. Publish this folder (from the Memora repo root):
    `git subtree split --prefix classifier -b classifier-deploy`, then
-   `git push memora-classifier classifier-deploy:main`.
-2. Create the Maritime service from that repo. It listens on `$PORT`
-   (8080 if unset).
-3. Add a secret named `MEMORA_API_KEY` with any long random string. Requests
-   without that key are refused, which stops strangers from using your credits.
-4. Give it at least **2 GB of memory**. The model plus PyTorch use about 1.2 GB.
+   `git push origin classifier-deploy`.
+2. `npm install -g maritime-cli`, then `maritime onboard` to sign in.
+3. `maritime create memora-classifier --repo <Memora repo> --branch classifier-deploy --ram 2048 --public -e MEMORA_API_KEY=<long random string>`.
+   Requests without that key are refused, which stops strangers from using
+   your credits. The model plus PyTorch use about 1.2 GB.
 
 Check it at `https://<your-maritime-url>/health`.
 
