@@ -1,6 +1,7 @@
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { AppState, Platform } from 'react-native';
 
+import { startClassifier } from '../classify/runner';
 import { useLibrary } from '../library/store';
 import { chunk, getDb, getMeta, marks, setMeta } from './db';
 
@@ -64,6 +65,7 @@ export function syncLibrary(full = false): Promise<void> {
       useLibrary.getState().setSync({ running: false, firstRun: false });
       running = null;
     }
+    void startClassifier(); // tag any new photos (no-op unless smart keywords are on)
     if (rerun !== 'no') {
       const again = rerun === 'full';
       rerun = 'no';

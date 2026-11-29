@@ -33,7 +33,6 @@ nvm install --lts
 cd ~/Desktop
 git clone https://github.com/nikuuun/Memora.git
 cd Memora
-git checkout Test
 npm install
 ```
 

@@ -297,4 +297,4 @@ for (const { kind, results } of summaries) {
   console.log(`${kind === 'file' ? 'drive.file' : 'drive     '}: ${passed ? 'WORKS for shared albums' : 'does NOT work'}`);
   for (const r of results.filter((x) => !x.ok)) console.log(`   ✗ ${r.label}: ${r.detail}`);
 }
-console.log('\nPaste this summary back to Claude.');
+console.log('\nShare this summary with the team.');

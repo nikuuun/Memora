@@ -2,6 +2,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { useEffect, type ReactNode } from 'react';
 
 import { Text } from '../components/Text';
+import { startClassifier } from '../classify/runner';
 import { startLibrarySync } from '../db/sync';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -62,6 +63,7 @@ export function PermissionGate({ children }: { children: ReactNode }) {
 function StartSync() {
   useEffect(() => {
     startLibrarySync();
+    void startClassifier(); // no-op unless smart keywords are on
   }, []);
   return null;
 }

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MarkedBar, UndoToast } from '../../src/components/BottomBars';
+import { SmartKeywordsCard } from '../../src/classify/SmartKeywordsCard';
 import { Chip } from '../../src/components/Chip';
 import { Text, TextInput } from '../../src/components/Text';
 import { loadResults, loadTags, scopeCounts, type Group, type Scope, type Tag } from '../../src/db/queries';
@@ -88,6 +89,8 @@ function Clean() {
           </Pressable>
         </View>
       )}
+
+      <SmartKeywordsCard />
 
       <View style={styles.segment}>
         <ScopeButton label="To review" count={counts?.todo} active={inTodo} onPress={() => pickScope('todo')} />

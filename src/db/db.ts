@@ -73,6 +73,14 @@ async function open() {
       source TEXT NOT NULL DEFAULT 'camera'
     );
     CREATE INDEX IF NOT EXISTS shots_created ON shots (created DESC);
+    -- Photos the smart-keyword classifier has already looked at (its tags are
+    -- in asset_tags as "ai:<keyword>"). version = the server's model/labels,
+    -- so a new version re-tags everything.
+    CREATE TABLE IF NOT EXISTS classified (
+      asset_id TEXT PRIMARY KEY NOT NULL,
+      version TEXT NOT NULL,
+      at INTEGER NOT NULL
+    );
   `);
   return db;
 }

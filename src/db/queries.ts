@@ -1,3 +1,4 @@
+import { aiLabel, aiRank } from '../classify/labels';
 import { getDb, STATUS, type Row } from './db';
 
 /**
@@ -6,6 +7,7 @@ import { getDb, STATUS, type Row } from './db';
  * Keyword ids:
  *   type:screenshots | type:videos | type:longvideos | type:live | type:selfies | type:bursts
  *   album:<albumId>
+ *   ai:<keyword>   (smart keywords from the classifier: food, receipt, blurry…)
  *   year:<yyyy>
  *
  * Types and albums are "what" keywords and combine with OR (Screenshots +
@@ -15,7 +17,7 @@ import { getDb, STATUS, type Row } from './db';
 
 export type Scope = 'todo' | 'reviewed';
 export type Filter = { scope: Scope; tags: string[] };
-export type Tag = { id: string; label: string; kind: 'type' | 'album' | 'year'; count: number };
+export type Tag = { id: string; label: string; kind: 'type' | 'ai' | 'album' | 'year'; count: number };
 export type Thumb = { id: string; uri: string };
 export type Group = { key: string; title: string; sub: string; count: number; filter: Filter; thumbs: Thumb[] };
 
@@ -46,7 +48,7 @@ const hasTag = 'EXISTS (SELECT 1 FROM asset_tags t WHERE t.tag = ? AND t.asset_i
 
 function tagCondition(tag: string): { sql: string; params: (string | number)[] } {
   if (tag.startsWith('year:')) return { sql: 'a.year = ?', params: [Number(tag.slice(5))] };
-  if (tag.startsWith('album:')) return { sql: hasTag, params: [tag] };
+  if (tag.startsWith('album:') || tag.startsWith('ai:')) return { sql: hasTag, params: [tag] };
   if (tag === 'type:videos') return { sql: "a.media_type = 'video'", params: [] };
   if (tag === 'type:longvideos') return { sql: `a.media_type = 'video' AND a.duration >= ${LONG_VIDEO_SECONDS}`, params: [] };
   const source = TYPES.find((t) => t.id === tag)?.source;
@@ -111,9 +113,13 @@ export async function loadTags(scope: Scope): Promise<Tag[]> {
   const albumTags: Tag[] = albums
     .map((a) => ({ id: `album:${a.id}`, label: a.title, kind: 'album' as const, count: tagCount.get(`album:${a.id}`) ?? 0 }))
     .sort((a, b) => b.count - a.count);
+  const aiTags: Tag[] = tagRows
+    .filter((r) => r.tag.startsWith('ai:'))
+    .map((r) => ({ id: r.tag, label: aiLabel(r.tag.slice(3)), kind: 'ai' as const, count: r.n }))
+    .sort((a, b) => aiRank(a.id.slice(3)) - aiRank(b.id.slice(3)));
   const yearTags: Tag[] = yearRows.map((y) => ({ id: `year:${y.year}`, label: String(y.year), kind: 'year' as const, count: y.n }));
 
-  return [...types, ...albumTags, ...yearTags].filter((t) => t.count > 0);
+  return [...types, ...aiTags, ...albumTags, ...yearTags].filter((t) => t.count > 0);
 }
 
 export async function countWhere(filter: Filter) {
@@ -170,7 +176,7 @@ export async function loadResults(scope: Scope, selected: string[], tags: Tag[])
   let match: { count: number; filter: Filter; label: string } | null = null;
 
   if (!selected.length) {
-    const types = whatTags.filter((t) => t.kind === 'type');
+    const types = whatTags.filter((t) => t.kind === 'type' || t.kind === 'ai');
     const albums = whatTags.filter((t) => t.kind === 'album').slice(0, Math.max(0, MAX_SUGGESTED - types.length));
     groups = [...types, ...albums].map((t) => ({
       key: t.id,

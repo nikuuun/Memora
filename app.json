@@ -41,7 +41,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Memora shows your photos so you can sort and clean them. Only photos you add to a shared album leave your phone.",
+          "photosPermission": "Memora shows your photos so you can sort and clean them. Photos leave your phone only when you add them to a shared album or turn on Smart keywords.",
           "savePhotosPermission": "Memora saves your camera shots, stories and photos from shared albums to your library.",
           "isAccessMediaLocationEnabled": false
         }
