@@ -88,6 +88,11 @@ async function open() {
       note TEXT NOT NULL,
       updated INTEGER NOT NULL
     );
+    -- Memora shots the user hearted (newest like first in Liked).
+    CREATE TABLE IF NOT EXISTS liked (
+      shot_id TEXT PRIMARY KEY NOT NULL,
+      at INTEGER NOT NULL
+    );
   `);
   return db;
 }

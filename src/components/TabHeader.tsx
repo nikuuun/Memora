@@ -33,10 +33,10 @@ export function BackTitle({ title }: { title: string }) {
   );
 }
 
-/** The brown heart on Create, Clean and Shared. Opens the Roll until liking photos exists. */
+/** The brown heart on Create, Clean and Shared: opens your liked photos. */
 export function LikedButton() {
   return (
-    <Pressable onPress={() => router.push('/roll')} accessibilityLabel="Your photos" hitSlop={4} style={styles.heart}>
+    <Pressable onPress={() => router.push('/liked')} accessibilityLabel="Liked photos" hitSlop={4} style={styles.heart}>
       <Ionicons name="heart" size={24} color={colors.brown} />
     </Pressable>
   );

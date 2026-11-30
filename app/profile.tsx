@@ -13,7 +13,7 @@ import { BackTitle, TabHeader } from '../src/components/TabHeader';
 import { Text, TextInput } from '../src/components/Text';
 import * as ImagePicker from 'expo-image-picker';
 
-import { countShots } from '../src/digicam/shots';
+import { countLiked, countShots } from '../src/digicam/shots';
 import { inExpoGo, signIn, useAuth } from '../src/drive/auth';
 import { countNotes, loadJournalWeek } from '../src/journal/journal';
 import { useDbQuery } from '../src/library/useDbQuery';
@@ -31,6 +31,7 @@ export default function ProfileScreen() {
   const [username, setUsername] = useState(profile.username);
 
   const shots = useDbQuery(countShots, []);
+  const liked = useDbQuery(countLiked, []);
   const notes = useDbQuery(countNotes, []);
   const week = useDbQuery(() => loadJournalWeek(), []);
 
@@ -137,6 +138,7 @@ export default function ProfileScreen() {
 
         <Text style={styles.label}>YOUR STUFF</Text>
         <View style={styles.group}>
+          <Row icon="heart-outline" label="Liked" value={liked ? String(liked) : undefined} onPress={() => router.push('/liked')} />
           <Row icon="calendar-outline" label="Journal" onPress={() => router.push('/journal')} />
           <Row icon="camera-outline" label="Roll" onPress={() => router.push('/roll')} last />
         </View>

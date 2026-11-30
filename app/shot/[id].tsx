@@ -26,7 +26,7 @@ import {
   type StampStyle,
   switchCamera,
 } from '../../src/digicam/look';
-import { getShot, removeShot, saveEdit, seedFor, type Shot } from '../../src/digicam/shots';
+import { getShot, isLiked, removeShot, saveEdit, seedFor, setLiked, type Shot } from '../../src/digicam/shots';
 import { useDbQuery } from '../../src/library/useDbQuery';
 import { colors, radius, space } from '../../src/theme';
 
@@ -64,6 +64,7 @@ export default function ShotEditor() {
 function Editor({ shot }: { shot: Shot }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const image = useImage(shot.originalUri);
+  const liked = useDbQuery(() => isLiked(shot.id), [shot.id]);
   const [develop, setDevelop] = useState<Develop>(shot.develop);
   const [history, setHistory] = useState<Develop[]>([]);
   const [tab, setTab] = useState<Tab>('camera');
@@ -129,6 +130,14 @@ function Editor({ shot }: { shot: Shot }) {
         subtitle={takenAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
         right={
           <View style={styles.headerRight}>
+            <Pressable
+              onPress={() => void setLiked(shot.id, !liked)}
+              style={styles.iconBtn}
+              accessibilityLabel={liked ? 'Unlike' : 'Like'}
+              accessibilityState={{ selected: !!liked }}
+            >
+              <Ionicons name={liked ? 'heart' : 'heart-outline'} size={23} color={liked ? colors.brown : colors.text} />
+            </Pressable>
             <Pressable onPress={undo} disabled={!history.length} style={styles.iconBtn} accessibilityLabel="Undo">
               <Ionicons name="arrow-undo-outline" size={22} color={history.length ? colors.text : colors.line} />
             </Pressable>

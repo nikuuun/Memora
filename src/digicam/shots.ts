@@ -156,6 +156,33 @@ export async function listShots(limit?: number) {
   return rows.map(toShot);
 }
 
+export async function isLiked(id: string) {
+  const db = await getDb();
+  return !!(await db.getFirstAsync('SELECT 1 FROM liked WHERE shot_id = ?', id));
+}
+
+export async function setLiked(id: string, on: boolean) {
+  const db = await getDb();
+  if (on) await db.runAsync('INSERT OR REPLACE INTO liked (shot_id, at) VALUES (?, ?)', id, Date.now());
+  else await db.runAsync('DELETE FROM liked WHERE shot_id = ?', id);
+  useLibrary.getState().bump();
+}
+
+/** Liked shots, most recently liked first. Likes of removed shots drop out by themselves. */
+export async function listLiked() {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ShotRow>(
+    'SELECT s.* FROM liked l JOIN shots s ON s.id = l.shot_id ORDER BY l.at DESC',
+  );
+  return rows.map(toShot);
+}
+
+export async function countLiked() {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM liked l JOIN shots s ON s.id = l.shot_id');
+  return row?.n ?? 0;
+}
+
 /** Shots taken in [from, to) (ms), newest first. */
 export async function listShotsBetween(from: number, to: number) {
   const db = await getDb();
