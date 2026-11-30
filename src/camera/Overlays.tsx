@@ -20,21 +20,23 @@ export function LookLayers({ layers }: { layers: ReturnType<typeof previewLayers
 
 const MONO = Platform.select({ ios: 'Menlo-Bold', default: 'monospace' });
 
-/** Orange digital date in the bottom-right corner, sized to the frame width. */
-export function DateStamp({ width, text }: { width: number; text: string }) {
-  const size = Math.max(10, width * 0.045);
+/**
+ * Digital date in the bottom-right corner, in the camera's stamp colour.
+ * Size and position match the saved photo (src/digicam/Developed.tsx).
+ */
+export function DateStamp({ width, text, fill, glow }: { width: number; text: string; fill: string; glow: string }) {
+  const size = Math.max(10, width * 0.05);
   return (
     <Text
       pointerEvents="none"
       style={{
         position: 'absolute',
-        right: width * 0.05,
+        right: width * 0.06,
         bottom: width * 0.045,
         fontFamily: MONO,
         fontSize: size,
-        letterSpacing: size * 0.08,
-        color: '#FF9A3C',
-        textShadowColor: 'rgba(255,110,20,0.75)',
+        color: fill,
+        textShadowColor: glow,
         textShadowRadius: size * 0.35,
         textShadowOffset: { width: 0, height: 0 },
       }}

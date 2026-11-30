@@ -12,7 +12,7 @@ import { SvgXml } from 'react-native-svg';
 import { DateStamp, GridLines, LookLayers } from '../../src/camera/Overlays';
 import { type Flash, RATIO_CROP, RATIO_HEIGHT, type Ratio, type Timer, useCameraSettings } from '../../src/camera/settings';
 import { Text } from '../../src/components/Text';
-import { CAMERAS, cameraById, cameraSvg, defaultDevelop, previewLayers, stampLabel } from '../../src/digicam/look';
+import { CAMERAS, cameraById, cameraSvg, defaultDevelop, previewLayers, STAMP_COLORS, stampLabel } from '../../src/digicam/look';
 import { addShot, listShots } from '../../src/digicam/shots';
 import { useDbQuery } from '../../src/library/useDbQuery';
 import { colors, fonts, radius } from '../../src/theme';
@@ -51,6 +51,8 @@ export default function CameraScreen() {
 function Digicam() {
   const s = useCameraSettings();
   const { width: screenW, height: screenH } = useWindowDimensions();
+  // The space between the settings bar and the camera picker, measured on screen.
+  const [area, setArea] = useState<{ w: number; h: number } | null>(null);
   const camera = useRef<CameraView>(null);
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const flashOpacity = useSharedValue(0);
@@ -67,8 +69,11 @@ function Digicam() {
 
   const cam = cameraById(s.camera);
   const layers = useMemo(() => previewLayers(cam.recipe), [cam]);
-  // The viewfinder keeps the frame shape, shrinking if a tall frame wouldn't fit.
-  const frameW = Math.min(screenW, (screenH * 0.56) / RATIO_HEIGHT[s.ratio]);
+  // The viewfinder is as big as the frame shape allows in the space it has:
+  // full width when it fits, otherwise as tall as possible.
+  const areaW = area?.w ?? screenW;
+  const areaH = area?.h ?? screenH * 0.56;
+  const frameW = Math.min(areaW, areaH / RATIO_HEIGHT[s.ratio]);
   const frameH = frameW * RATIO_HEIGHT[s.ratio];
 
   useEffect(() => () => {
@@ -172,7 +177,7 @@ function Digicam() {
       </View>
 
       {/* Viewfinder */}
-      <View style={styles.finderArea}>
+      <View style={styles.finderArea} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         <GestureDetector gesture={pinch}>
           <View style={[styles.finder, { width: frameW, height: frameH }]} collapsable={false}>
             <CameraView
@@ -187,7 +192,9 @@ function Digicam() {
             />
             <LookLayers layers={layers} />
             {s.grid ? <GridLines /> : null}
-            {s.dateStamp ? <DateStamp width={frameW} text={stampLabel(cam.stamp.style, new Date())} /> : null}
+            {s.dateStamp ? (
+              <DateStamp width={frameW} text={stampLabel(cam.stamp.style, new Date())} {...STAMP_COLORS[cam.stamp.color]} />
+            ) : null}
             {count != null ? (
               <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
                 <Text style={styles.count}>{count}</Text>
@@ -203,9 +210,6 @@ function Digicam() {
                 <ActivityIndicator color="#fff" />
               </View>
             ) : null}
-            <View style={styles.camTag} pointerEvents="none">
-              <Text style={styles.camTagText}>{cam.name.toUpperCase()}</Text>
-            </View>
           </View>
         </GestureDetector>
         {zoom > 0.01 ? (
@@ -222,7 +226,8 @@ function Digicam() {
       </View>
 
       {/* Camera picker */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cams}>
+      {/* A horizontal ScrollView grows to fill free space by default; camStrip stops that. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.camStrip} contentContainerStyle={styles.cams}>
         {CAMERAS.map((c) => {
           const on = c.id === cam.id;
           return (
@@ -304,16 +309,6 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.bold, fontSize: 96, color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 12 },
   blink: { backgroundColor: '#fff' },
   mountError: { fontSize: 14, color: '#fff', textAlign: 'center', paddingHorizontal: 24 },
-  camTag: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  camTagText: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: '#fff' },
   zoomPill: {
     position: 'absolute',
     bottom: 12,
@@ -336,7 +331,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(37,37,31,0.85)',
   },
   toastText: { fontSize: 13, fontWeight: '600', color: colors.card },
-  cams: { paddingHorizontal: 10, gap: 6, paddingVertical: 8 },
+  camStrip: { flexGrow: 0, flexShrink: 0 },
+  cams: { paddingHorizontal: 10, gap: 6, paddingVertical: 8, alignItems: 'center' },
   cam: { width: 76, alignItems: 'center', paddingVertical: 6, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent' },
   camOn: { borderColor: ACTIVE, backgroundColor: '#1A1A1A' },
   camName: { fontSize: 10.5, fontWeight: '600', color: '#9A978C', marginTop: 4 },
