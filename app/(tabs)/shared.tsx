@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LikedButton, TabHeader } from '../../src/components/TabHeader';
 import { Text } from '../../src/components/Text';
+import { CardButton, TopCard } from '../../src/components/TopCard';
 import { inExpoGo, signIn, useAuth } from '../../src/drive/auth';
 import { Avatar, AvatarStack } from '../../src/shared/Avatars';
 import {
@@ -29,7 +31,7 @@ import {
   timeAgo,
   useShared,
 } from '../../src/shared/store';
-import { colors, eyebrowStyle, fonts, radius, space, titleStyle } from '../../src/theme';
+import { colors, fonts, radius, space } from '../../src/theme';
 
 const GAP = 12;
 
@@ -77,15 +79,22 @@ export default function SharedScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <TabHeader title="shared" right={<LikedButton />} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
           mode === 'drive' ? <RefreshControl refreshing={loading && albums.length > 0} onRefresh={refresh} /> : undefined
         }
       >
-        <View style={styles.top}>
-          <Text style={titleStyle}>shared</Text>
-          <View style={styles.topRight}>
+        <TopCard label="shared albums" title="Better memories, " em="together.">
+          <View style={styles.cardActions}>
+            <CardButton
+              label="New shared album"
+              icon={<Ionicons name="add" size={18} color={colors.card} />}
+              onPress={newAlbum}
+              accessibilityLabel="New shared album"
+            />
+            {/* Google account lives here until the profile screen exists. */}
             {account && (
               <Pressable onPress={accountMenu} style={styles.accountBtn} accessibilityLabel="Google account">
                 {account.picture ? (
@@ -95,20 +104,8 @@ export default function SharedScreen() {
                 )}
               </Pressable>
             )}
-            <Pressable style={styles.newBtn} onPress={newAlbum} accessibilityLabel="New shared album">
-              <Ionicons name="add" size={18} color={colors.card} />
-              <Text style={styles.newText}>New</Text>
-            </Pressable>
           </View>
-        </View>
-
-        <Text style={eyebrowStyle}>
-          {albums.length} SHARED {albums.length === 1 ? 'ALBUM' : 'ALBUMS'}
-        </Text>
-        <Text style={styles.headline}>
-          Better memories, <Text style={styles.em}>together.</Text>
-        </Text>
-        <Text style={styles.intro}>Collect every angle from the people who were there.</Text>
+        </TopCard>
 
         {mode === 'sample' && (
           <View style={styles.signIn}>
@@ -228,25 +225,18 @@ function AlbumCard({ album, width }: { album: Album; width: number }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.lg, paddingBottom: 40 },
-  top: { height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cardActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   accountBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   accountPic: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface },
-  newBtn: {
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    backgroundColor: colors.text,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  newText: { color: colors.card, fontSize: 14, fontWeight: '600' },
-  headline: { fontFamily: fonts.serif, fontSize: 32, lineHeight: 40, letterSpacing: -0.8, color: colors.text, marginTop: 10 },
-  em: { fontFamily: fonts.serifItalic, color: colors.clay },
-  intro: { fontSize: 15, lineHeight: 23, color: colors.muted, marginTop: 10 },
 
-  signIn: { marginTop: 20, padding: space.lg, borderRadius: 16, backgroundColor: colors.studio },
+  signIn: {
+    marginTop: 20,
+    padding: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   signInTitle: { fontFamily: fonts.serif, fontSize: 21, color: colors.text },
   signInText: { fontSize: 14, lineHeight: 20, color: '#5F5D55', marginTop: 6 },
   googleBtn: {

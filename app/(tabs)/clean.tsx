@@ -8,6 +8,7 @@ import { MarkedBar, UndoToast } from '../../src/components/BottomBars';
 import { SmartKeywordsCard } from '../../src/classify/SmartKeywordsCard';
 import { Chip } from '../../src/components/Chip';
 import { LikedButton, TabHeader } from '../../src/components/TabHeader';
+import { TopCard } from '../../src/components/TopCard';
 import { Text, TextInput } from '../../src/components/Text';
 import { loadResults, loadTags, scopeCounts, type Group, type Scope, type Tag } from '../../src/db/queries';
 import { syncLibrary } from '../../src/db/sync';
@@ -32,6 +33,7 @@ export default function CleanScreen() {
 function Clean() {
   const [scope, setScope] = useState<Scope>('todo');
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const sync = useLibrary((s) => s.sync);
 
@@ -67,7 +69,6 @@ function Clean() {
 
   return (
     <View style={{ flex: 1 }}>
-
       {firstIndex && (
         <View style={styles.indexCard}>
           <View style={styles.indexRow}>
@@ -94,29 +95,49 @@ function Clean() {
 
       <SmartKeywordsCard />
 
-      <View style={styles.segment}>
-        <ScopeButton label="To review" count={counts?.todo} active={inTodo} onPress={() => pickScope('todo')} />
-        <ScopeButton label="Reviewed" count={counts?.reviewed} active={!inTodo} onPress={() => pickScope('reviewed')} />
-      </View>
+      <TopCard
+        label="make room for more"
+        title={scopeTotal != null ? `${formatCount(scopeTotal)} ` : ''}
+        em={inTodo ? 'to review' : 'reviewed'}
+        style={styles.topCard}
+      >
+        <View style={styles.segment}>
+          <ScopeButton label="To review" count={counts?.todo} active={inTodo} onPress={() => pickScope('todo')} />
+          <ScopeButton label="Reviewed" count={counts?.reviewed} active={!inTodo} onPress={() => pickScope('reviewed')} />
+        </View>
+      </TopCard>
 
-      <View style={styles.search}>
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={inTodo ? 'Search: screenshots, WhatsApp, 2023' : 'Search reviewed photos'}
-          placeholderTextColor={colors.muted}
-          style={styles.searchInput}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          onSubmitEditing={() => {
-            if (others[0]) toggleTag(others[0].id);
-          }}
-          clearButtonMode="while-editing"
-          accessibilityLabel="Search keywords"
-        />
-      </View>
+      {/* Search opens from the magnifier chip at the start of the keyword row. */}
+      {(searching || query) && (
+        <View style={styles.search}>
+          <Ionicons name="search" size={18} color={colors.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={inTodo ? 'Search: screenshots, WhatsApp, 2023' : 'Search reviewed photos'}
+            placeholderTextColor={colors.muted}
+            style={styles.searchInput}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoFocus
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              if (others[0]) toggleTag(others[0].id);
+            }}
+            accessibilityLabel="Search keywords"
+          />
+          <Pressable
+            onPress={() => {
+              setQuery('');
+              setSearching(false);
+            }}
+            hitSlop={8}
+            accessibilityLabel="Close search"
+          >
+            <Ionicons name="close-circle" size={18} color={colors.muted} />
+          </Pressable>
+        </View>
+      )}
 
       <ScrollView
         horizontal
@@ -125,6 +146,11 @@ function Clean() {
         contentContainerStyle={styles.tagRow}
         style={styles.tagScroll}
       >
+        {!searching && !query ? (
+          <Pressable onPress={() => setSearching(true)} style={styles.searchChip} accessibilityLabel="Search keywords">
+            <Ionicons name="search" size={16} color={colors.text} />
+          </Pressable>
+        ) : null}
         {visibleTags.map((t, i) => {
           // A thin line between chosen tags, types, albums and years makes the row easier to scan.
           const prev = visibleTags[i - 1];
@@ -202,8 +228,11 @@ function ScopeButton(props: { label: string; count?: number; active: boolean; on
       accessibilityState={{ selected: props.active }}
       style={[styles.scopeBtn, props.active && styles.scopeBtnActive]}
     >
-      <Text style={[styles.scopeText, props.active && { fontWeight: '600' }]}>
-        {props.label} <Text style={styles.scopeCount}>{props.count != null ? formatCount(props.count) : ''}</Text>
+      <Text style={[styles.scopeText, props.active && styles.scopeTextActive]}>
+        {props.label}{' '}
+        <Text style={[styles.scopeCount, props.active && { color: colors.mutedOnDark }]}>
+          {props.count != null ? formatCount(props.count) : ''}
+        </Text>
       </Text>
     </Pressable>
   );
@@ -280,27 +309,26 @@ const styles = StyleSheet.create({
   track: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.text },
   indexHint: { fontSize: 12, color: colors.muted },
-  segment: {
-    marginHorizontal: space.lg,
-    marginBottom: 10,
-    padding: 3,
-    gap: 3,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-  },
-  scopeBtn: { flex: 1, height: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  scopeBtnActive: {
-    backgroundColor: colors.card,
-    shadowColor: '#3A3428',
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
+  topCard: { marginHorizontal: space.lg, marginBottom: 4 },
+  // The To review / Reviewed switch, inside the top card.
+  segment: { padding: 4, gap: 4, borderRadius: radius.md, backgroundColor: colors.card, flexDirection: 'row' },
+  scopeBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  scopeBtnActive: { backgroundColor: colors.text },
   scopeText: { fontSize: 14, fontWeight: '500', color: colors.text },
+  scopeTextActive: { fontWeight: '700', color: colors.card },
   scopeCount: { fontWeight: '500', color: colors.muted },
+  searchChip: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   search: {
+    marginTop: 10,
     marginHorizontal: space.lg,
     height: 44,
     paddingHorizontal: space.md,
