@@ -11,6 +11,11 @@ const icon = (name: IconName) =>
     return <Ionicons name={name} color={color as string} size={size} />;
   };
 
+/** The camera sits in the middle and always stays dark, so it reads as the main action. */
+function CameraIcon({ size }: { size: number }) {
+  return <Ionicons name="camera-outline" color={colors.text} size={size} />;
+}
+
 export default function TabsLayout() {
   return (
     <Tabs
@@ -23,11 +28,14 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('home-outline') }} />
-      <Tabs.Screen name="shared" options={{ title: 'Shared', tabBarIcon: icon('people-outline') }} />
-      <Tabs.Screen name="clean" options={{ title: 'Clean', tabBarIcon: icon('sparkles-outline') }} />
-      <Tabs.Screen name="camera" options={{ title: 'Camera', tabBarIcon: icon('camera-outline') }} />
-      <Tabs.Screen name="create" options={{ title: 'Create', tabBarIcon: icon('albums-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'home', tabBarIcon: icon('home-outline') }} />
+      <Tabs.Screen name="create" options={{ title: 'create', tabBarIcon: icon('albums-outline') }} />
+      <Tabs.Screen
+        name="camera"
+        options={{ title: 'camera', tabBarIcon: CameraIcon, tabBarInactiveTintColor: colors.text }}
+      />
+      <Tabs.Screen name="clean" options={{ title: 'clean', tabBarIcon: icon('sparkles-outline') }} />
+      <Tabs.Screen name="shared" options={{ title: 'shared', tabBarIcon: icon('people-outline') }} />
     </Tabs>
   );
 }

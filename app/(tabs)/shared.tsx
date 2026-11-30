@@ -84,7 +84,7 @@ export default function SharedScreen() {
         }
       >
         <View style={styles.top}>
-          <Text style={titleStyle}>Shared</Text>
+          <Text style={titleStyle}>shared</Text>
           <View style={styles.topRight}>
             {account && (
               <Pressable onPress={accountMenu} style={styles.accountBtn} accessibilityLabel="Google account">

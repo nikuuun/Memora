@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LikedButton, TabHeader } from '../../src/components/TabHeader';
 import { Text } from '../../src/components/Text';
 import { type Template, TEMPLATES, TemplateCanvas } from '../../src/create/templates';
-import { colors, eyebrowStyle, fonts, radius, space, titleStyle } from '../../src/theme';
+import { colors, fonts, radius, space, titleStyle } from '../../src/theme';
 
 const GAP = 14;
 
@@ -27,9 +28,8 @@ export default function CreateScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <TabHeader title="create" right={<LikedButton />} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={eyebrowStyle}>TEMPLATES</Text>
-        <Text style={styles.title}>Create a story</Text>
         <Text style={styles.body}>Pick a layout, add your photos and words, then save it to your library.</Text>
 
         {prompt ? (
@@ -67,7 +67,7 @@ export default function CreateScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xl },
+  content: { paddingHorizontal: space.lg, paddingBottom: space.xl },
   title: { ...titleStyle, marginTop: 6 },
   body: { fontSize: 15, lineHeight: 22, color: colors.muted, marginTop: 6 },
   idea: {

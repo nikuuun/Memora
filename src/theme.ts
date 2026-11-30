@@ -11,6 +11,7 @@ export const colors = {
   line: '#DEDACD',
   accent: '#B88A73', // the dot in "memora."
   clay: '#AD725D', // italic emphasis in big headlines ("beautifully told.")
+  brown: '#8F5A47', // accent on beige cards: label stars, the liked heart, italic words (readable on studio)
   studio: '#DED6C7', // the Story Studio card
   eyebrow: '#8F7562', // small caps labels
   keep: '#637C66', // sage
@@ -29,7 +30,8 @@ export const fonts = {
   serifItalic: 'PlayfairDisplay_500Medium_Italic',
 };
 
-export const radius = { sm: 8, md: 12, lg: 14, xl: 22 };
+/** Corners: chips 8 (sm), buttons and inputs 12 (md), cards 16 (card). */
+export const radius = { sm: 8, md: 12, lg: 14, card: 16, xl: 22 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
 /** Big serif screen title ("Library", "Clean"). */

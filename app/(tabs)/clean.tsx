@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MarkedBar, UndoToast } from '../../src/components/BottomBars';
 import { SmartKeywordsCard } from '../../src/classify/SmartKeywordsCard';
 import { Chip } from '../../src/components/Chip';
+import { LikedButton, TabHeader } from '../../src/components/TabHeader';
 import { Text, TextInput } from '../../src/components/Text';
 import { loadResults, loadTags, scopeCounts, type Group, type Scope, type Tag } from '../../src/db/queries';
 import { syncLibrary } from '../../src/db/sync';
@@ -14,11 +15,13 @@ import { openDeck, openGrid, reviewAgain } from '../../src/library/session';
 import { useLibrary } from '../../src/library/store';
 import { useDbQuery } from '../../src/library/useDbQuery';
 import { PermissionGate } from '../../src/photos/PermissionGate';
-import { colors, eyebrowStyle, fonts, formatCount, items, radius, space, titleStyle } from '../../src/theme';
+import { colors, eyebrowStyle, fonts, formatCount, items, radius, space } from '../../src/theme';
 
 export default function CleanScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      {/* Above the gate, so its "limited access" banner can't push the title down. */}
+      <TabHeader title="clean" right={<LikedButton />} />
       <PermissionGate>
         <Clean />
       </PermissionGate>
@@ -64,7 +67,6 @@ function Clean() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Text style={styles.title}>Clean</Text>
 
       {firstIndex && (
         <View style={styles.indexCard}>
@@ -262,12 +264,6 @@ function GroupCard({ group, inTodo }: { group: Group; inTodo: boolean }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  title: {
-    ...titleStyle,
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-    paddingBottom: 12,
-  },
   indexCard: {
     marginHorizontal: space.lg,
     marginBottom: 10,
