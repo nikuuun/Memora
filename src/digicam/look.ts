@@ -44,6 +44,23 @@ export type Recipe = {
   /** Light leak colour + strength from one edge. */
   leak: [number, number, number, number];
   leakSide: 0 | 1;
+  // Digicam (CCD) character, all 0..1 unless noted.
+  /** Small sensor: detail of a ~1-3 MP camera, scaled up. */
+  res: number;
+  /** In-camera sharpening: crunchy edges with halos, 0..2. */
+  sharpen: number;
+  /** Colour stored at lower resolution than brightness, so it smears past edges. */
+  bleed: number;
+  /** Small dynamic range: highlights blow out to flat white. */
+  clip: number;
+  /** S-curve: deep blacks, bright mid tones. */
+  curve: number;
+  /** CCD colour: cyan-blue skies, rich reds, slightly green shadows. */
+  ccd: number;
+  /** Blotchy colour noise in the shadows. */
+  noise: number;
+  /** Purple fringing next to bright areas. */
+  purple: number;
 };
 
 const ZERO: Recipe = {
@@ -66,6 +83,14 @@ const ZERO: Recipe = {
   flash: 0,
   leak: [0, 0, 0, 0],
   leakSide: 1,
+  res: 0,
+  sharpen: 0,
+  bleed: 0,
+  clip: 0,
+  curve: 0,
+  ccd: 0,
+  noise: 0,
+  purple: 0,
 };
 
 export type BodyKind = 'compact' | 'slim' | 'disposable' | 'instant' | 'flip' | 'box' | 'action' | 'zoom';
@@ -102,21 +127,21 @@ export const CAMERAS: Camera[] = [
     name: 'Daily CCD',
     blurb: 'Bright, clean everyday digicam colour',
     body: { kind: 'compact', color: '#C9CDD3', accent: '#2C6BED', label: 'DAILY' },
-    recipe: { saturation: 0.15, contrast: 0.12, warmth: -0.08, soft: 0.8, fringe: 0.5, grain: 0.1, grainSize: 1.2, grainColor: 0.3, flash: 0.12, highlights: [0, 0.02, 0.05] },
+    recipe: { res: 0.55, sharpen: 1.0, bleed: 0.55, clip: 0.45, curve: 0.35, ccd: 0.7, noise: 0.3, purple: 0.45, saturation: 0.12, warmth: 0, contrast: 0.05, flash: 0.12, highlights: [0, 0.02, 0.04] },
   }),
   cam({
     id: 'night',
     name: 'Night Flash',
     blurb: 'Direct flash, cool shadows, party nights',
     body: { kind: 'compact', color: '#2A2A2E', accent: '#E2483D', label: 'NIGHT', dark: true },
-    recipe: { flash: 0.65, contrast: 0.25, exposure: 0.1, shadows: [-0.04, 0, 0.12], vignette: 0.45, soft: 0.6, grain: 0.18, saturation: 0.1 },
+    recipe: { flash: 0.75, res: 0.55, sharpen: 0.9, bleed: 0.5, clip: 0.6, curve: 0.4, ccd: 0.6, noise: 0.45, purple: 0.35, exposure: -0.05, shadows: [-0.03, 0, 0.1], vignette: 0.35, saturation: 0.08 },
   }),
   cam({
     id: 'y2k',
     name: 'Y2K',
     blurb: 'Punchy, cool and a little low-res',
     body: { kind: 'slim', color: '#A9BEDF', accent: '#E84FA8', label: 'Y2K' },
-    recipe: { saturation: 0.3, contrast: 0.2, warmth: -0.25, grain: 0.35, grainSize: 2.2, grainColor: 0.8, fringe: 1.5, soft: 1.2, flash: 0.25, highlights: [0, 0.04, 0.1] },
+    recipe: { res: 0.75, sharpen: 1.4, bleed: 0.75, clip: 0.6, curve: 0.3, ccd: 0.9, noise: 0.4, purple: 0.6, fringe: 1, saturation: 0.25, warmth: -0.22, flash: 0.2, highlights: [0, 0.04, 0.08] },
     stamp: { style: 'classic', color: 'green' },
   }),
   cam({
@@ -124,7 +149,7 @@ export const CAMERAS: Camera[] = [
     name: 'Lo-Fi Phone',
     blurb: 'Early camera phone: smeary, green, noisy',
     body: { kind: 'flip', color: '#D9C8D2', accent: '#6A5ACD', label: 'VGA' },
-    recipe: { saturation: -0.15, contrast: -0.12, fade: 0.3, tint: 0.12, grain: 0.5, grainSize: 3, grainColor: 1, soft: 2, fringe: 1 },
+    recipe: { res: 1, sharpen: 0.5, bleed: 1, soft: 1.2, noise: 0.5, clip: 0.6, curve: 0.15, ccd: 0.4, fringe: 0.8, tint: 0.12, saturation: -0.12, fade: 0.2, contrast: -0.05 },
     stamp: { style: 'full', color: 'white' },
   }),
   cam({
@@ -132,7 +157,7 @@ export const CAMERAS: Camera[] = [
     name: 'Dreamcore',
     blurb: 'Bright, soft and glowing',
     body: { kind: 'slim', color: '#EDEAF4', accent: '#A88BEB', label: 'DREAM' },
-    recipe: { exposure: 0.2, contrast: -0.25, fade: 0.35, glow: 0.6, saturation: -0.1, highlights: [0.05, 0, 0.07], soft: 1 },
+    recipe: { exposure: 0.2, contrast: -0.2, fade: 0.3, glow: 0.6, saturation: -0.08, highlights: [0.05, 0, 0.07], res: 0.35, sharpen: 0.35, bleed: 0.35, clip: 0.3, ccd: 0.3, noise: 0.15, soft: 0.6 },
     stamp: { style: 'classic', color: 'white' },
   }),
   cam({
@@ -140,14 +165,14 @@ export const CAMERAS: Camera[] = [
     name: 'Muted',
     blurb: 'Quiet colour for calm portraits',
     body: { kind: 'zoom', color: '#8F8B80', accent: '#E9E4D6', label: 'MUTED', dark: true },
-    recipe: { saturation: -0.35, contrast: -0.05, fade: 0.2, warmth: -0.05, shadows: [0, 0.03, 0.05], grain: 0.1 },
+    recipe: { saturation: -0.32, fade: 0.15, warmth: -0.04, shadows: [0, 0.03, 0.05], res: 0.45, sharpen: 0.7, bleed: 0.45, clip: 0.35, curve: 0.2, ccd: 0.45, noise: 0.25 },
   }),
   cam({
     id: 'print90',
     name: '90s Print',
     blurb: 'Warm yellow, faded drugstore print',
     body: { kind: 'zoom', color: '#D9C9A3', accent: '#B5473A', label: '90s' },
-    recipe: { warmth: 0.45, fade: 0.35, saturation: -0.1, highlights: [0.08, 0.05, -0.05], grain: 0.25, grainSize: 1.6, vignette: 0.2 },
+    recipe: { warmth: 0.45, fade: 0.35, saturation: -0.1, highlights: [0.08, 0.05, -0.05], grain: 0.3, grainSize: 1.6, vignette: 0.2, soft: 0.6, clip: 0.25 },
     stamp: { style: 'classic', color: 'red' },
   }),
   cam({
@@ -155,14 +180,14 @@ export const CAMERAS: Camera[] = [
     name: 'Disposable',
     blurb: 'Warm flash, light leaks, dark corners',
     body: { kind: 'disposable', color: '#F2C230', accent: '#1F5FAF', label: 'FUN 27' },
-    recipe: { warmth: 0.3, contrast: 0.15, saturation: 0.1, flash: 0.35, leak: [1, 0.45, 0.15, 0.55], leakSide: 1, vignette: 0.45, grain: 0.3, grainSize: 1.8, soft: 0.8 },
+    recipe: { warmth: 0.3, contrast: 0.15, saturation: 0.1, flash: 0.5, leak: [1, 0.45, 0.15, 0.55], leakSide: 1, vignette: 0.45, grain: 0.32, grainSize: 1.8, soft: 1, clip: 0.35, curve: 0.2 },
   }),
   cam({
     id: 'instant',
     name: 'Instant',
     blurb: 'Soft instant print, cyan shadows',
     body: { kind: 'instant', color: '#F1EEE6', accent: '#E0533D', label: 'INSTANT' },
-    recipe: { fade: 0.3, contrast: -0.1, saturation: -0.1, shadows: [-0.04, 0.04, 0.06], highlights: [0.06, 0.04, -0.02], warmth: 0.1, soft: 1, vignette: 0.2, glow: 0.15 },
+    recipe: { fade: 0.3, contrast: -0.1, saturation: -0.1, shadows: [-0.04, 0.04, 0.06], highlights: [0.06, 0.04, -0.02], warmth: 0.1, soft: 1.2, vignette: 0.2, glow: 0.15, clip: 0.3 },
     frame: 'instant',
   }),
   cam({
@@ -170,7 +195,7 @@ export const CAMERAS: Camera[] = [
     name: 'Pastel',
     blurb: 'Rosy, lifted, soft-focus portraits',
     body: { kind: 'compact', color: '#F2C6D2', accent: '#FFFFFF', label: 'PASTEL' },
-    recipe: { exposure: 0.15, contrast: -0.2, fade: 0.25, glow: 0.35, highlights: [0.08, 0, 0.04], saturation: -0.05, soft: 0.8 },
+    recipe: { exposure: 0.15, contrast: -0.15, fade: 0.2, glow: 0.3, highlights: [0.08, 0, 0.04], saturation: -0.05, res: 0.4, sharpen: 0.5, bleed: 0.45, clip: 0.35, ccd: 0.35, noise: 0.15 },
     stamp: { style: 'classic', color: 'white' },
   }),
   cam({
@@ -178,14 +203,14 @@ export const CAMERAS: Camera[] = [
     name: 'Action',
     blurb: 'Sharp, contrasty, saturated',
     body: { kind: 'action', color: '#1E1E1E', accent: '#FF6A00', label: 'ACTION', dark: true },
-    recipe: { contrast: 0.35, saturation: 0.25, vignette: 0.15, exposure: 0.05 },
+    recipe: { res: 0.3, sharpen: 1.6, ccd: 0.75, curve: 0.55, clip: 0.5, saturation: 0.25, vignette: 0.15, noise: 0.15, purple: 0.3 },
   }),
   cam({
     id: 'booth',
     name: 'Booth',
     blurb: 'Black and white, grain, dark corners',
     body: { kind: 'box', color: '#3B3B3B', accent: '#C9A15A', label: 'BOOTH', dark: true },
-    recipe: { mono: 1, contrast: 0.35, grain: 0.45, grainSize: 1.5, vignette: 0.6, fade: 0.1 },
+    recipe: { mono: 1, contrast: 0.3, grain: 0.45, grainSize: 1.5, vignette: 0.6, fade: 0.1, sharpen: 0.6, res: 0.3, clip: 0.4, curve: 0.3 },
     stamp: { style: 'full', color: 'white' },
   }),
 ];
@@ -266,6 +291,14 @@ export function effectiveRecipe(d: Develop): Recipe {
     flash: r.flash * k,
     leak: [r.leak[0], r.leak[1], r.leak[2], r.leak[3] * k],
     leakSide: r.leakSide,
+    res: r.res * k,
+    sharpen: r.sharpen * k,
+    bleed: r.bleed * k,
+    clip: r.clip * k,
+    curve: r.curve * k,
+    ccd: r.ccd * k,
+    noise: Math.min(1, r.noise * k + a.grain * 0.4),
+    purple: r.purple * k,
   };
 }
 
@@ -330,6 +363,14 @@ uniform float glow;
 uniform float flash;
 uniform float4 leak;
 uniform float leakSide;
+uniform float res;
+uniform float sharpen;
+uniform float bleed;
+uniform float clip;
+uniform float curve;
+uniform float ccd;
+uniform float noise;
+uniform float purple;
 uniform float seed;
 
 float hash(float2 p) {
@@ -338,9 +379,23 @@ float hash(float2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+// Smooth blotchy noise (-0.5..0.5) on a grid of cells.
+float blotch(float2 q, float s) {
+  float2 i = floor(q);
+  float2 f = fract(q);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash(i + s);
+  float b = hash(i + float2(1.0, 0.0) + s);
+  float c = hash(i + float2(0.0, 1.0) + s);
+  float d = hash(i + float2(1.0, 1.0) + s);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) - 0.5;
+}
+
+float luma(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
+
 float3 tap(float2 p) { return float3(image.eval(p).rgb); }
 
-// Small cross blur for CCD softness.
+// Small cross blur: lens softness and a small sensor's lack of detail.
 float3 softTap(float2 p, float r) {
   if (r < 0.05) { return tap(p); }
   float3 c = tap(p) * 0.36;
@@ -351,14 +406,23 @@ float3 softTap(float2 p, float r) {
   return c;
 }
 
+// Wider blur: 8 taps on a ring.
+float3 ring(float2 p, float r) {
+  float3 b = tap(p + float2(r, 0.0)) + tap(p - float2(r, 0.0)) + tap(p + float2(0.0, r)) + tap(p - float2(0.0, r));
+  b += tap(p + float2(r, r) * 0.7) + tap(p - float2(r, r) * 0.7) + tap(p + float2(r, -r) * 0.7) + tap(p + float2(-r, r) * 0.7);
+  return b / 8.0;
+}
+
 half4 main(float2 p) {
   float unit = min(size.x, size.y) / 1000.0;
   float2 uv = (p - origin) / size;
   float2 d = (p - origin - size * 0.5) / min(size.x, size.y);
   float r2 = dot(d, d);
+  // One pixel of the small sensor being imitated (res 0 = full detail).
+  float sp = unit * (0.35 + res * 1.9);
 
-  // Lens: colour fringing grows toward the edges, plus softness.
-  float sr = soft * unit;
+  // Lens and sensor: softness, plus colour fringing toward the edges.
+  float sr = soft * unit + res * sp * 0.6;
   float2 shift = d * fringe * unit * 6.0;
   float3 c;
   if (fringe > 0.01) {
@@ -367,14 +431,24 @@ half4 main(float2 p) {
     c = softTap(p, sr);
   }
 
+  // In-camera sharpening (unsharp mask): the crunchy digicam edge with halos.
+  float3 wide = c;
+  if (sharpen > 0.01 || purple > 0.01) {
+    wide = ring(p, sp * 2.2);
+    c = c + (c - wide) * sharpen * 1.4;
+  }
+
+  // Colour bleed: brightness keeps its detail, colour comes from a blurrier copy.
+  if (bleed > 0.01) {
+    float3 cb = ring(p, sp * 4.0);
+    c = mix(c, cb + (luma(c) - luma(cb)), bleed);
+  }
+
   c *= exp2(exposure);
 
   // Glow: screen in a blurred copy of the bright parts.
   if (glow > 0.01) {
-    float gr = 25.0 * unit;
-    float3 b = tap(p + float2(gr, 0.0)) + tap(p - float2(gr, 0.0)) + tap(p + float2(0.0, gr)) + tap(p - float2(0.0, gr));
-    b += tap(p + float2(gr, gr) * 0.7) + tap(p - float2(gr, gr) * 0.7) + tap(p + float2(gr, -gr) * 0.7) + tap(p + float2(-gr, gr) * 0.7);
-    b = b / 8.0;
+    float3 b = ring(p, 25.0 * unit);
     float3 bright = clamp((b - 0.45) * 1.8, 0.0, 1.0);
     c = 1.0 - (1.0 - c) * (1.0 - bright * glow * 0.8);
   }
@@ -382,24 +456,45 @@ half4 main(float2 p) {
   // White balance.
   c *= float3(1.0 + 0.12 * warmth, 1.0 + 0.02 * warmth + 0.06 * tint, 1.0 - 0.12 * warmth);
 
+  // CCD colour: skies lean cyan, reds get richer, greens a little yellow.
+  float3 cc = float3(
+    c.r * 1.12 - c.g * 0.08 - c.b * 0.04,
+    c.g * 1.04 + c.r * 0.02 - c.b * 0.06,
+    c.b * 1.02 + c.g * 0.12 - c.r * 0.14
+  );
+  c = mix(c, cc, ccd);
+
   // Saturation, then black and white.
-  float l = dot(c, float3(0.299, 0.587, 0.114));
+  float l = luma(c);
   c = mix(float3(l), c, 1.0 + saturation);
   c = mix(c, float3(l), mono);
 
-  // Contrast around mid grey.
+  // Contrast around mid grey, then the S-curve.
   c = (c - 0.5) * (1.0 + contrast) + 0.5;
+  float3 cs = clamp(c, 0.0, 1.0);
+  c = mix(c, cs * cs * (3.0 - 2.0 * cs), curve);
 
   // Split toning.
-  float lum = clamp(dot(c, float3(0.299, 0.587, 0.114)), 0.0, 1.0);
+  float lum = clamp(luma(c), 0.0, 1.0);
   c += shadows * (1.0 - lum) + highlights * lum;
 
   // Faded blacks.
   c = c * (1.0 - fade * 0.22) + fade * 0.14;
 
-  // Direct flash: bright centre, falling off, cooler in the dark edges.
-  c *= 1.0 + flash * (0.2 - r2 * 1.2);
-  c.b += flash * 0.05 * (1.0 - lum);
+  // Direct flash: hot centre falling off fast, cooler and darker at the edges.
+  c *= 1.0 + flash * (0.3 - r2 * 1.6);
+  c.b += flash * 0.06 * (1.0 - lum);
+
+  // Small dynamic range: push up and blow the brightest parts out to flat white.
+  c *= 1.0 + clip * 0.22;
+  float top = max(c.r, max(c.g, c.b));
+  c = mix(c, float3(1.0), smoothstep(0.82, 1.12, top) * clip);
+
+  // Purple fringing where a dark edge meets a bright area.
+  float wl = luma(wide);
+  // Only on hard edges: a very bright neighbourhood and a clearly darker pixel.
+  float fr = smoothstep(0.82, 0.95, wl) * smoothstep(0.12, 0.35, wl - lum);
+  c += float3(0.32, -0.04, 0.45) * fr * purple;
 
   // Light leak from one edge.
   float lx = leakSide > 0.5 ? uv.x : 1.0 - uv.x;
@@ -409,12 +504,21 @@ half4 main(float2 p) {
   // Vignette.
   c *= 1.0 - vignette * 0.75 * smoothstep(0.08, 0.55, r2);
 
-  // Grain, strongest in the mid tones.
+  // Film grain, strongest in the mid tones.
   float2 gp = floor((p - origin) / max(grainSize * unit, 1.0));
   float n = hash(gp + seed) - 0.5;
   float3 nc = float3(n, hash(gp + seed + 17.0) - 0.5, hash(gp + seed + 43.0) - 0.5);
   float3 g = mix(float3(n), nc, grainColor);
   c += g * grain * 0.28 * (0.55 + lum * (1.0 - lum) * 1.8);
+
+  // Sensor noise: blotchy colour in the shadows, fine speckle on top.
+  if (noise > 0.01) {
+    float2 q = (p - origin) / (sp * 3.0);
+    float3 blot = float3(blotch(q, seed), blotch(q, seed + 31.0), blotch(q, seed + 67.0));
+    float speck = hash(floor((p - origin) / max(sp, 1.0)) + seed + 5.0) - 0.5;
+    float dark = pow(1.0 - clamp(lum, 0.0, 1.0), 1.6);
+    c += (blot * 0.38 + speck * 0.16) * noise * dark;
+  }
 
   return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
 }
@@ -445,6 +549,14 @@ export function developUniforms(d: Develop, photo: Layout['photo'], seed: number
     flash: r.flash,
     leak: r.leak,
     leakSide: r.leakSide,
+    res: r.res,
+    sharpen: r.sharpen,
+    bleed: r.bleed,
+    clip: r.clip,
+    curve: r.curve,
+    ccd: r.ccd,
+    noise: r.noise,
+    purple: r.purple,
     seed,
   };
 }
@@ -466,6 +578,57 @@ export function stampLabel(style: StampStyle, date: Date) {
   if (style === 'short') return `'${yy}`;
   return `'${yy} ${p(date.getMonth() + 1)} ${p(date.getDate())}`;
 }
+
+/**
+ * The date stamp as seven-segment digits, like a camera's LCD date back
+ * printing onto the photo. Returns an SVG path for text `h` units tall (top
+ * left at 0,0), slanted slightly forward. The same path is drawn by the live
+ * preview (react-native-svg) and the saved photo (Skia), so they match.
+ * Handles digits, spaces and the apostrophe in '25.
+ */
+export function segmentStamp(text: string, h: number): { d: string; width: number } {
+  const w = 0.5 * h; // digit width
+  const t = 0.14 * h; // segment thickness
+  const g = 0.018 * h; // gap between segments
+  const slant = 0.12; // forward lean
+  const out: string[] = [];
+  let x = 0;
+  const pt = (px: number, py: number) => `${(px + (h - py) * slant).toFixed(2)} ${py.toFixed(2)}`;
+  const poly = (ps: [number, number][]) => out.push(`M${ps.map(([px, py]) => pt(px, py)).join(' L')} Z`);
+  const hSeg = (x0: number, x1: number, y: number) =>
+    poly([[x0 + g, y], [x0 + g + t / 2, y - t / 2], [x1 - g - t / 2, y - t / 2], [x1 - g, y], [x1 - g - t / 2, y + t / 2], [x0 + g + t / 2, y + t / 2]]);
+  const vSeg = (xc: number, y0: number, y1: number) =>
+    poly([[xc, y0 + g], [xc + t / 2, y0 + g + t / 2], [xc + t / 2, y1 - g - t / 2], [xc, y1 - g], [xc - t / 2, y1 - g - t / 2], [xc - t / 2, y0 + g + t / 2]]);
+  const SEGS: Record<string, string> = {
+    '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc',
+    '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg',
+  };
+  for (const ch of text) {
+    const segs = SEGS[ch];
+    if (segs) {
+      const l = x + t / 2, r = x + w - t / 2, top = t / 2, mid = h / 2, bot = h - t / 2;
+      for (const s of segs) {
+        if (s === 'a') hSeg(l, r, top);
+        if (s === 'g') hSeg(l, r, mid);
+        if (s === 'd') hSeg(l, r, bot);
+        if (s === 'f') vSeg(l, top, mid);
+        if (s === 'b') vSeg(r, top, mid);
+        if (s === 'e') vSeg(l, mid, bot);
+        if (s === 'c') vSeg(r, mid, bot);
+      }
+      x += w + 0.16 * h;
+    } else if (ch === "'") {
+      poly([[x + t * 0.2, 0], [x + t * 1.1, 0], [x + t * 0.6, 0.32 * h], [x + t * 0.2, 0.32 * h]]);
+      x += t * 1.1 + 0.16 * h;
+    } else {
+      x += 0.42 * h; // space
+    }
+  }
+  return { d: out.join(' '), width: x - 0.16 * h + h * slant };
+}
+
+/** Stamp digit height, and its margin from the right and bottom edges, as fractions of the photo's short side. */
+export const STAMP_SIZE = { height: 0.03, right: 0.055, bottom: 0.05 };
 
 export const FRAME_COLORS: Record<FrameKind, string> = { none: '#000', print: '#FBFAF5', instant: '#F7F5EE', film: '#151515' };
 

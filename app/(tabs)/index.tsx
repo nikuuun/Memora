@@ -1,25 +1,41 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { LayoutAnimation, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ReviewPill } from '../../src/components/ReviewPill';
+import { TabHeader } from '../../src/components/TabHeader';
 import { Text, TextInput } from '../../src/components/Text';
-import { scopeCounts } from '../../src/db/queries';
+import { CardButton, Sparkle, TopCard } from '../../src/components/TopCard';
 import { listShots } from '../../src/digicam/shots';
+import { dayKey, getNote, loadJournalWeek, loadOnThisDay, promptFor, saveNote } from '../../src/journal/journal';
 import { useDbQuery } from '../../src/library/useDbQuery';
 import { PermissionGate } from '../../src/photos/PermissionGate';
-import { colors, eyebrowStyle, fonts, formatCount, radius, space } from '../../src/theme';
+import { colors, fonts, radius, space, titleStyle } from '../../src/theme';
 
-const RECENT = 9;
-const GAP = 5;
+/** Tallest a memory photo gets, as a multiple of the screen width (portrait photos). */
+const MAX_TALL = 1.25;
 
-/** Home, from the Figma design: a calm start page with recent photos and the two main jobs. */
+/** Home is today's journal page: the prompt and today's photos, a line about the day, then memories. */
 export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <TabHeader
+        title={
+          <View style={styles.logo}>
+            <Text style={titleStyle}>memora</Text>
+            <Sparkle size={16} />
+          </View>
+        }
+        right={
+          // Profile screen comes with the journal (step 5).
+          <View style={styles.avatar} accessible accessibilityLabel="Profile, coming soon">
+            <Ionicons name="person" size={18} color={colors.muted} />
+          </View>
+        }
+      />
       <PermissionGate>
         <Home />
       </PermissionGate>
@@ -28,177 +44,234 @@ export default function HomeScreen() {
 }
 
 function Home() {
-  const { width } = useWindowDimensions();
-  // The last photos taken with the Memora camera (the app's own database).
-  const shots = useDbQuery(() => listShots(RECENT), []);
-  const counts = useDbQuery(scopeCounts, []);
-  const [prompt, setPrompt] = useState('');
-
-  const tile = (width - space.lg * 2 - GAP * 2) / 3;
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-
-  const startStory = () => {
-    router.push({ pathname: '/create', params: prompt.trim() ? { prompt: prompt.trim() } : {} });
-  };
+  const now = new Date();
+  const today = dayKey(now);
+  const prompt = promptFor(now);
+  const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const journalY = useRef(0);
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.top}>
-        <Text style={styles.logo}>
-          memora<Text style={styles.dot}>.</Text>
-        </Text>
-        {!!counts?.marked && <ReviewPill count={counts.marked} />}
+    <ScrollView
+      ref={scroll}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <Text style={styles.date}>{date}</Text>
+
+      <TopCard label="daily prompt" title={prompt.title} em={prompt.em} style={{ marginTop: space.md }}>
+        <CardButton label="Open camera  →" onPress={() => router.navigate('/camera')} />
+      </TopCard>
+      <TodaysShots today={today} />
+
+      <View onLayout={(e) => (journalY.current = e.nativeEvent.layout.y)}>
+        <Journal
+          today={today}
+          // Keep the note above the keyboard.
+          onFocus={() => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, journalY.current - 12), animated: true }), 150)}
+        />
       </View>
 
-      <Text style={eyebrowStyle}>{today.toUpperCase()}</Text>
-      <Text style={styles.headline}>
-        Your memories,{'\n'}
-        <Text style={styles.headlineEm}>beautifully told.</Text>
-      </Text>
-      <Text style={styles.intro}>
-        Turn a camera roll full of moments into stories worth keeping, thoughtfully and simply.
-      </Text>
+      <OnThisDay />
+    </ScrollView>
+  );
+}
 
-      <View style={styles.studio}>
-        <View style={styles.badge}>
-          <Ionicons name="sparkles" size={12} color={colors.eyebrow} />
-          <Text style={styles.badgeText}>STORY STUDIO</Text>
-        </View>
-        <Text style={styles.studioTitle}>
-          What should this memory <Text style={styles.headlineEm}>feel like?</Text>
-        </Text>
-        <Text style={styles.studioBody}>Describe the mood. Pick a template and your photos, and shape them into a story.</Text>
-        <View style={styles.promptBox}>
-          <TextInput
-            value={prompt}
-            onChangeText={setPrompt}
-            placeholder="Dreamy, warm, a little nostalgic…"
-            placeholderTextColor={colors.muted}
-            style={styles.promptInput}
-            returnKeyType="go"
-            onSubmitEditing={startStory}
-            accessibilityLabel="Describe your story"
-          />
-          <Pressable style={styles.promptBtn} onPress={startStory} accessibilityLabel="Start a story">
-            <Ionicons name="arrow-forward" size={18} color={colors.card} />
-          </Pressable>
-        </View>
-      </View>
+/** An image shown whole, at its own shape, `height` points tall (or `width` wide). */
+function WholeImage({ uri, height, width, maxHeight }: { uri: string; height?: number; width?: number; maxHeight?: number }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  const style = width
+    ? { width, height: Math.min(ratio ? width / ratio : width, maxHeight ?? Infinity) }
+    : { height: height!, width: height! * (ratio ?? 0.75) };
+  return (
+    <Image
+      source={{ uri }}
+      style={[styles.whole, style]}
+      contentFit="contain"
+      transition={120}
+      onLoad={(e) => {
+        const r = e.source.width / e.source.height;
+        if (r && Number.isFinite(r) && r !== ratio) setRatio(r);
+      }}
+    />
+  );
+}
 
+/** Photos taken with the Memora camera today, whole, in a row under the prompt. */
+function TodaysShots({ today }: { today: string }) {
+  const shots = useDbQuery(() => listShots(12), []);
+  const todays = (shots ?? []).filter((s) => dayKey(new Date(s.created)) === today);
+  if (!todays.length) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shots} contentContainerStyle={styles.shotsRow}>
+      {todays.map((s) => (
+        <WholeImage key={s.id} uri={s.developedUri} height={96} />
+      ))}
+    </ScrollView>
+  );
+}
+
+function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
+  const week = useDbQuery(() => loadJournalWeek(), []);
+  const [note, setNote] = useState('');
+  const [saved, setSaved] = useState('');
+  const pop = useSharedValue(1);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+
+  useEffect(() => {
+    getNote(today).then((n) => {
+      setNote(n);
+      setSaved(n);
+    });
+  }, [today]);
+
+  const save = async () => {
+    if (note.trim() === saved.trim()) return;
+    const wasDone = week?.days.find((d) => d.today)?.done;
+    await saveNote(today, note);
+    setSaved(note);
+    if (!wasDone && note.trim()) pop.set(withSequence(withSpring(1.6, { damping: 6 }), withSpring(1)));
+  };
+
+  const streak = week?.streak ?? 0;
+
+  return (
+    <>
       <View style={styles.sectionRow}>
-        <Text style={styles.section}>Recent moments</Text>
-        <Pressable onPress={() => router.push('/roll')} hitSlop={8} style={styles.linkTouch}>
-          <Text style={styles.link}>See all →</Text>
-        </Pressable>
+        <Text style={styles.section}>Journal</Text>
+        <Text style={[styles.sectionNote, streak > 0 && { color: colors.brown }]}>
+          {streak > 0 ? `${streak}-day streak` : 'Start a streak'}
+        </Text>
       </View>
-      {shots?.length ? (
-        <View style={styles.grid}>
-          {shots.map((s) => (
-            <Pressable key={s.id} onPress={() => router.push('/roll')} accessibilityLabel="See all your Memora photos">
-              <Image
-                source={{ uri: s.developedUri }}
-                style={[styles.photo, { width: tile, height: tile }]}
-                contentFit="cover"
-                recyclingKey={s.developedUri}
-              />
-            </Pressable>
+      <View style={styles.journal}>
+        <View style={styles.week}>
+          {(week?.days ?? []).map((d, i) => (
+            <View key={i} style={styles.day}>
+              <Text style={[styles.dayLetter, d.today && { color: colors.text }]}>{d.letter}</Text>
+              <Animated.View style={d.today ? popStyle : undefined}>
+                <Sparkle size={15} color={d.done ? colors.brown : d.today ? '#C9A994' : '#D6CCB9'} />
+              </Animated.View>
+            </View>
           ))}
         </View>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          onFocus={onFocus}
+          onBlur={save}
+          onSubmitEditing={save}
+          placeholder="One line about your day…"
+          placeholderTextColor={colors.muted}
+          returnKeyType="done"
+          maxLength={140}
+          style={styles.input}
+          accessibilityLabel="Today's journal note"
+        />
+      </View>
+    </>
+  );
+}
+
+function OnThisDay() {
+  const { width } = useWindowDimensions();
+  const photos = useDbQuery(() => loadOnThisDay(), []);
+  const [page, setPage] = useState(0);
+  const pageWidth = width - space.lg * 2;
+  const thisYear = new Date().getFullYear();
+  const shown = photos?.[page];
+  const ago = shown ? thisYear - shown.year : 0;
+
+  return (
+    <>
+      <View style={styles.sectionRow}>
+        <Text style={styles.section}>On this day</Text>
+        {shown ? <Text style={styles.sectionNote}>{ago === 1 ? '1 year ago' : `${ago} years ago`}</Text> : null}
+      </View>
+      {photos && photos.length === 0 ? (
+        <View style={styles.emptyDay}>
+          <Text style={styles.emptyText}>Nothing from this day yet. Take one today and it’ll be here next year.</Text>
+        </View>
       ) : (
-        <Pressable style={styles.empty} onPress={() => router.navigate('/camera')}>
-          <Ionicons name="camera-outline" size={26} color={colors.muted} />
-          <Text style={styles.emptyText}>Photos you take with the Memora camera will appear here.</Text>
-        </Pressable>
+        <>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              LayoutAnimation.easeInEaseOut();
+              setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth));
+            }}
+          >
+            {(photos ?? []).map((p, i) => (
+              // Only the current photo sets the height, so the row fits it exactly.
+              <View key={p.id} style={{ width: pageWidth, height: i === page ? undefined : 1, alignItems: 'center' }}>
+                <WholeImage uri={p.uri} width={pageWidth} maxHeight={pageWidth * MAX_TALL} />
+              </View>
+            ))}
+          </ScrollView>
+          {photos && photos.length > 1 ? (
+            <View style={styles.dots}>
+              {photos.map((p, i) => (
+                <View key={p.id} style={[styles.dot, i === page && styles.dotOn]} />
+              ))}
+            </View>
+          ) : null}
+        </>
       )}
-
-      <Text style={[styles.section, styles.sectionAlone]}>Make room for more</Text>
-      <Pressable style={styles.feature} onPress={() => router.push('/clean')}>
-        <View style={styles.featureIcon}>
-          <Ionicons name="sparkles-outline" size={24} color={colors.text} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.featureTitle}>A little photo refresh</Text>
-          <Text style={styles.featureText}>
-            {counts?.todo
-              ? `${formatCount(counts.todo)} photos and videos to review. Keep favourites, mark the rest. Nothing is deleted until you confirm.`
-              : 'Go through your photos, keep favourites, and review before anything is deleted.'}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-      </Pressable>
-
-      <Text style={styles.footer}>THE LITTLE THINGS ARE THE BIG THINGS.</Text>
-    </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: space.lg, paddingBottom: 40 },
-  top: { height: 60, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
-  logo: { fontFamily: fonts.serif, fontSize: 28, letterSpacing: -0.8, color: colors.text },
-  dot: { fontFamily: fonts.serif, color: colors.accent },
-  headline: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 46, letterSpacing: -1, color: colors.text, marginTop: 12 },
-  headlineEm: { fontFamily: fonts.serifItalic, color: colors.clay },
-  intro: { fontSize: 15, lineHeight: 23, color: colors.muted, marginTop: 14, maxWidth: 330 },
-
-  studio: { marginTop: 26, padding: 20, borderRadius: 16, backgroundColor: colors.studio },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  badgeText: { ...eyebrowStyle, fontSize: 10 },
-  studioTitle: { fontFamily: fonts.serif, fontSize: 25, lineHeight: 31, color: colors.text, marginTop: 10 },
-  studioBody: { fontSize: 13, lineHeight: 19, color: '#5F5D55', marginTop: 8 },
-  promptBox: {
-    marginTop: 16,
-    minHeight: 54,
-    paddingLeft: 14,
-    paddingRight: 5,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(73,66,54,0.12)',
-    backgroundColor: '#F6F2E8',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  promptInput: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: 12 },
-  promptBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: colors.text,
+  logo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.brown,
   },
+  content: { paddingHorizontal: space.lg, paddingBottom: 40 },
+  date: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: colors.text },
 
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 30, marginBottom: 12 },
-  section: { fontFamily: fonts.serif, fontSize: 23, color: colors.text },
-  sectionAlone: { marginTop: 30, marginBottom: 12 },
-  linkTouch: { height: 44, justifyContent: 'center' },
-  link: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  photo: { borderRadius: 6, backgroundColor: colors.surface },
-  empty: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    padding: 32,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyText: { color: colors.muted, fontSize: 13 },
+  shots: { marginTop: space.md, marginHorizontal: -space.lg },
+  shotsRow: { paddingHorizontal: space.lg, gap: space.sm },
+  whole: { borderRadius: radius.md, backgroundColor: colors.surface },
 
-  feature: {
-    backgroundColor: colors.card,
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 8 },
+  section: { fontFamily: fonts.serif, fontSize: 21, color: colors.text },
+  sectionNote: { fontSize: 13, fontWeight: '600', color: colors.muted },
+
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#CFC6B3' },
+  dotOn: { width: 18, backgroundColor: colors.text },
+  emptyDay: { borderRadius: radius.md, backgroundColor: colors.surface, padding: space.lg },
+  emptyText: { fontSize: 13, lineHeight: 19, color: colors.muted },
+
+  journal: {
     borderRadius: radius.lg,
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: space.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
+    paddingHorizontal: space.lg,
+    paddingTop: 12,
+    paddingBottom: 14,
   },
-  featureIcon: { backgroundColor: colors.surface, padding: 12, borderRadius: 12 },
-  featureTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 4 },
-  featureText: { fontSize: 13, lineHeight: 19, color: colors.muted },
-  footer: { ...eyebrowStyle, fontSize: 9, textAlign: 'center', marginTop: 40 },
+  week: { flexDirection: 'row', justifyContent: 'space-between' },
+  day: { width: 30, alignItems: 'center', gap: 4 },
+  dayLetter: { fontSize: 10, fontWeight: '700', color: '#8F8A7E' },
+  input: {
+    marginTop: 10,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: colors.text,
+  },
 });

@@ -1,7 +1,7 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 
-import { Text } from '../components/Text';
-import type { previewLayers } from '../digicam/look';
+import { type previewLayers, segmentStamp, STAMP_SIZE } from '../digicam/look';
 
 /** Rough live preview of a camera's look, filling the parent (which should set `isolation: 'isolate'`). */
 export function LookLayers({ layers }: { layers: ReturnType<typeof previewLayers> }) {
@@ -18,31 +18,27 @@ export function LookLayers({ layers }: { layers: ReturnType<typeof previewLayers
   );
 }
 
-const MONO = Platform.select({ ios: 'Menlo-Bold', default: 'monospace' });
-
 /**
- * Digital date in the bottom-right corner, in the camera's stamp colour.
- * Size and position match the saved photo (src/digicam/Developed.tsx).
+ * Seven-segment date in the bottom-right corner, in the camera's stamp colour.
+ * Same shapes, size and position as the saved photo (src/digicam/Developed.tsx).
  */
-export function DateStamp({ width, text, fill, glow }: { width: number; text: string; fill: string; glow: string }) {
-  const size = Math.max(10, width * 0.05);
+export function DateStamp({ width, height, text, fill, glow }: { width: number; height: number; text: string; fill: string; glow: string }) {
+  const short = Math.min(width, height);
+  const h = short * STAMP_SIZE.height;
+  const seg = segmentStamp(text, h);
+  const pad = h * 0.5; // room for the glow
   return (
-    <Text
+    <Svg
       pointerEvents="none"
-      style={{
-        position: 'absolute',
-        right: width * 0.06,
-        bottom: width * 0.045,
-        fontFamily: MONO,
-        fontSize: size,
-        color: fill,
-        textShadowColor: glow,
-        textShadowRadius: size * 0.35,
-        textShadowOffset: { width: 0, height: 0 },
-      }}
+      width={seg.width + pad * 2}
+      height={h + pad * 2}
+      style={{ position: 'absolute', right: short * STAMP_SIZE.right - pad, bottom: short * STAMP_SIZE.bottom - pad }}
     >
-      {text}
-    </Text>
+      <G transform={`translate(${pad} ${pad})`}>
+        <Path d={seg.d} fill={glow} stroke={glow} strokeWidth={h * 0.18} strokeLinejoin="round" opacity={0.55} />
+        <Path d={seg.d} fill={fill} />
+      </G>
+    </Svg>
   );
 }
 

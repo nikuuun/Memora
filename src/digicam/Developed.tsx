@@ -5,6 +5,7 @@ import {
   ImageFormat,
   ImageShader,
   matchFont,
+  Path,
   Rect,
   Shader,
   Skia,
@@ -13,12 +14,22 @@ import {
 } from '@shopify/react-native-skia';
 import { Platform } from 'react-native';
 
-import { type Develop, DEVELOP_SKSL, developUniforms, FRAME_COLORS, layoutForLongSide, layout as makeLayout, STAMP_COLORS, stampLabel } from './look';
+import {
+  type Develop,
+  DEVELOP_SKSL,
+  developUniforms,
+  FRAME_COLORS,
+  layoutForLongSide,
+  layout as makeLayout,
+  segmentStamp,
+  STAMP_COLORS,
+  STAMP_SIZE,
+  stampLabel,
+} from './look';
 
 const EFFECT = Skia.RuntimeEffect.Make(DEVELOP_SKSL);
 if (!EFFECT) console.warn('Digicam shader failed to compile');
 
-const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 const SANS = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
 
 /**
@@ -42,12 +53,12 @@ export function DevelopedPhoto({
   const L = makeLayout(image.width(), image.height(), develop, width);
   const { photo } = L;
   const short = Math.min(photo.width, photo.height);
-  const stampSize = short * 0.05;
-  const stampFont = matchFont({ fontFamily: MONO, fontSize: stampSize, fontWeight: 'bold' });
-  const stampText = stampLabel(develop.stamp.style, takenAt);
-  const stampW = stampFont.getTextWidth(stampText);
-  const stampX = develop.stamp.pos === 'br' ? photo.x + photo.width - short * 0.06 - stampW : photo.x + short * 0.06;
-  const stampY = photo.y + photo.height - short * 0.06;
+  // Seven-segment date, the same shapes as the live preview (src/camera/Overlays.tsx).
+  const stampH = short * STAMP_SIZE.height;
+  const seg = segmentStamp(stampLabel(develop.stamp.style, takenAt), stampH);
+  const stampPath = Skia.Path.MakeFromSVGString(seg.d);
+  const stampX = develop.stamp.pos === 'br' ? photo.x + photo.width - short * STAMP_SIZE.right - seg.width : photo.x + short * STAMP_SIZE.right;
+  const stampY = photo.y + photo.height - short * STAMP_SIZE.bottom - stampH;
   const stampColor = STAMP_COLORS[develop.stamp.color];
   const filmFont = develop.frame === 'film' ? matchFont({ fontFamily: SANS, fontSize: photo.width * 0.028, fontWeight: 'bold' }) : null;
 
@@ -63,12 +74,15 @@ export function DevelopedPhoto({
           <ImageShader image={image} fit="cover" rect={photo} />
         )}
       </Rect>
-      {develop.stamp.on ? (
-        <Group>
-          <Text x={stampX} y={stampY} text={stampText} font={stampFont} color={stampColor.glow}>
-            <Blur blur={stampSize * 0.25} />
-          </Text>
-          <Text x={stampX} y={stampY} text={stampText} font={stampFont} color={stampColor.fill} />
+      {develop.stamp.on && stampPath ? (
+        <Group transform={[{ translateX: stampX }, { translateY: stampY }]}>
+          {/* Glow, then the digits with a slight bleed, like light burnt into film. */}
+          <Path path={stampPath} color={stampColor.glow}>
+            <Blur blur={stampH * 0.3} />
+          </Path>
+          <Path path={stampPath} color={stampColor.fill}>
+            <Blur blur={stampH * 0.025} />
+          </Path>
         </Group>
       ) : null}
       {filmFont ? (

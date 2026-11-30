@@ -81,6 +81,13 @@ async function open() {
       version TEXT NOT NULL,
       at INTEGER NOT NULL
     );
+    -- Journal: one line per day ("YYYY-MM-DD", local time). A day's photo is
+    -- the newest Memora shot taken that day (shots table), so nothing links here.
+    CREATE TABLE IF NOT EXISTS journal (
+      day TEXT PRIMARY KEY NOT NULL,
+      note TEXT NOT NULL,
+      updated INTEGER NOT NULL
+    );
   `);
   return db;
 }

@@ -35,7 +35,7 @@ export default function CameraScreen() {
   if (!perm.granted) {
     return (
       <SafeAreaView style={[styles.black, styles.center]}>
-        <Ionicons name="camera-outline" size={36} color="#fff" />
+        <Ionicons name="camera-outline" size={36} color={colors.text} />
         <Text style={styles.permTitle}>Let Memora use the camera</Text>
         <Text style={styles.permBody}>Photos you take are saved to your library, in a Memora album.</Text>
         <Pressable style={styles.permBtn} onPress={() => (perm.canAskAgain ? request() : Linking.openSettings())}>
@@ -152,18 +152,18 @@ function Digicam() {
       {/* Settings bar */}
       <View style={styles.topBar}>
         <TopButton label={`Flash ${s.flash}`} onPress={() => s.set({ flash: next(FLASHES, s.flash) })}>
-          <Ionicons name={flashIcon} size={22} color={s.flash !== 'off' ? ACTIVE : '#fff'} />
+          <Ionicons name={flashIcon} size={22} color={s.flash !== 'off' ? ACTIVE : colors.text} />
           {s.flash === 'auto' ? <Text style={[styles.badge, { color: ACTIVE }]}>A</Text> : null}
         </TopButton>
         <TopButton label={s.timer ? `Timer ${s.timer} seconds` : 'Timer off'} onPress={() => s.set({ timer: next(TIMERS, s.timer) })}>
-          <Ionicons name="timer-outline" size={22} color={s.timer ? ACTIVE : '#fff'} />
+          <Ionicons name="timer-outline" size={22} color={s.timer ? ACTIVE : colors.text} />
           {s.timer ? <Text style={[styles.badge, { color: ACTIVE }]}>{s.timer}s</Text> : null}
         </TopButton>
         <TopButton label={`Frame ${s.ratio}`} onPress={() => s.set({ ratio: next(RATIOS, s.ratio) })}>
           <Text style={styles.ratio}>{s.ratio}</Text>
         </TopButton>
         <TopButton label={s.grid ? 'Grid on' : 'Grid off'} onPress={() => s.set({ grid: !s.grid })}>
-          <Ionicons name="grid-outline" size={20} color={s.grid ? ACTIVE : '#fff'} />
+          <Ionicons name="grid-outline" size={20} color={s.grid ? ACTIVE : colors.text} />
         </TopButton>
         <TopButton label={s.dateStamp ? 'Date stamp on' : 'Date stamp off'} onPress={() => s.set({ dateStamp: !s.dateStamp })}>
           <Text style={[styles.dateBtn, s.dateStamp && { color: ACTIVE, borderColor: ACTIVE }]}>DATE</Text>
@@ -172,7 +172,7 @@ function Digicam() {
           label={s.shutterSound ? 'Shutter sound on' : 'Shutter sound off'}
           onPress={() => s.set({ shutterSound: !s.shutterSound })}
         >
-          <Ionicons name={s.shutterSound ? 'volume-high-outline' : 'volume-mute-outline'} size={22} color="#fff" />
+          <Ionicons name={s.shutterSound ? 'volume-high-outline' : 'volume-mute-outline'} size={22} color={colors.text} />
         </TopButton>
       </View>
 
@@ -193,7 +193,7 @@ function Digicam() {
             <LookLayers layers={layers} />
             {s.grid ? <GridLines /> : null}
             {s.dateStamp ? (
-              <DateStamp width={frameW} text={stampLabel(cam.stamp.style, new Date())} {...STAMP_COLORS[cam.stamp.color]} />
+              <DateStamp width={frameW} height={frameH} text={stampLabel(cam.stamp.style, new Date())} {...STAMP_COLORS[cam.stamp.color]} />
             ) : null}
             {count != null ? (
               <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
@@ -239,7 +239,7 @@ function Digicam() {
               accessibilityState={{ selected: on }}
             >
               <SvgXml xml={BODIES[c.id]} width={60} height={42} />
-              <Text style={[styles.camName, on && { color: '#fff' }]} numberOfLines={1}>
+              <Text style={[styles.camName, on && { color: colors.text }]} numberOfLines={1}>
                 {c.name}
               </Text>
             </Pressable>
@@ -253,7 +253,7 @@ function Digicam() {
           {last ? (
             <Image source={{ uri: last.developedUri }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={last.developedUri} />
           ) : (
-            <Ionicons name="images-outline" size={20} color="#888" />
+            <Ionicons name="images-outline" size={20} color={colors.muted} />
           )}
         </Pressable>
         <Pressable style={styles.shutter} onPress={onShutter} accessibilityLabel={count != null ? 'Cancel timer' : 'Take photo'}>
@@ -267,7 +267,7 @@ function Digicam() {
           }}
           accessibilityLabel="Switch camera"
         >
-          <Ionicons name="camera-reverse-outline" size={26} color="#fff" />
+          <Ionicons name="camera-reverse-outline" size={26} color={colors.text} />
         </Pressable>
       </View>
     </SafeAreaView>
@@ -283,23 +283,23 @@ function TopButton({ label, onPress, children }: { label: string; onPress: () =>
 }
 
 const styles = StyleSheet.create({
-  black: { flex: 1, backgroundColor: '#000' },
+  black: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  permTitle: { fontFamily: fonts.serif, fontSize: 24, color: '#fff', marginTop: 14, textAlign: 'center' },
-  permBody: { fontSize: 15, lineHeight: 22, color: colors.mutedOnDark, textAlign: 'center', marginTop: 8, paddingHorizontal: 32 },
-  permBtn: { marginTop: 20, height: 48, paddingHorizontal: 24, borderRadius: radius.lg, backgroundColor: '#fff', justifyContent: 'center' },
-  permBtnText: { fontSize: 16, fontWeight: '600', color: colors.text },
+  permTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.text, marginTop: 14, textAlign: 'center' },
+  permBody: { fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', marginTop: 8, paddingHorizontal: 32 },
+  permBtn: { marginTop: 20, height: 48, paddingHorizontal: 24, borderRadius: radius.lg, backgroundColor: colors.text, justifyContent: 'center' },
+  permBtnText: { fontSize: 16, fontWeight: '600', color: colors.card },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 2 },
   topBtn: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   badge: { fontFamily: fonts.bold, fontSize: 10, marginLeft: 1 },
-  ratio: { fontFamily: fonts.bold, fontSize: 13, color: '#fff' },
+  ratio: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
   dateBtn: {
     fontFamily: fonts.bold,
     fontSize: 10,
     letterSpacing: 1,
-    color: '#fff',
+    color: colors.text,
     borderWidth: 1,
-    borderColor: '#fff',
+    borderColor: colors.text,
     borderRadius: 4,
     paddingHorizontal: 4,
     paddingVertical: 1,
@@ -334,8 +334,8 @@ const styles = StyleSheet.create({
   camStrip: { flexGrow: 0, flexShrink: 0 },
   cams: { paddingHorizontal: 10, gap: 6, paddingVertical: 8, alignItems: 'center' },
   cam: { width: 76, alignItems: 'center', paddingVertical: 6, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent' },
-  camOn: { borderColor: ACTIVE, backgroundColor: '#1A1A1A' },
-  camName: { fontSize: 10.5, fontWeight: '600', color: '#9A978C', marginTop: 4 },
+  camOn: { borderColor: ACTIVE, backgroundColor: colors.card },
+  camName: { fontSize: 10.5, fontWeight: '600', color: colors.muted, marginTop: 4 },
   bottom: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -349,9 +349,9 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#222',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -360,11 +360,11 @@ const styles = StyleSheet.create({
     height: 76,
     borderRadius: 38,
     borderWidth: 4,
-    borderColor: '#fff',
+    borderColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff' },
+  shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.text },
   shutterCancel: { width: 28, height: 28, borderRadius: 6, backgroundColor: ACTIVE },
-  flip: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#222', alignItems: 'center', justifyContent: 'center' },
+  flip: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });
