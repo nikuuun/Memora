@@ -1,4 +1,4 @@
-import { aiLabel, aiRank } from '../classify/labels';
+import { AI_HIDDEN, aiLabel, aiRank } from '../classify/labels';
 import { getDb, STATUS, type Row } from './db';
 
 /**
@@ -11,8 +11,9 @@ import { getDb, STATUS, type Row } from './db';
  *   year:<yyyy>
  *
  * Types and albums are "what" keywords and combine with OR (Screenshots +
- * WhatsApp = both). Years combine with OR among themselves and narrow the
- * "what" (Screenshots + 2024 = screenshots from 2024).
+ * WhatsApp = both). Smart keywords describe the photo, so each one narrows
+ * (Food + Blurry = blurry food photos). Years combine with OR among
+ * themselves and narrow the rest (Screenshots + 2024 = screenshots from 2024).
  */
 
 export type Scope = 'todo' | 'reviewed';
@@ -58,9 +59,11 @@ function tagCondition(tag: string): { sql: string; params: (string | number)[] }
 export function where(filter: Filter) {
   const conds = ['a.status = ?'];
   const params: (string | number)[] = [scopeStatus(filter.scope)];
-  const what = filter.tags.filter((t) => !t.startsWith('year:'));
+  const what = filter.tags.filter((t) => !t.startsWith('year:') && !t.startsWith('ai:'));
   const years = filter.tags.filter((t) => t.startsWith('year:'));
-  for (const list of [what, years]) {
+  // Each smart keyword is its own group, so they AND together.
+  const smart = filter.tags.filter((t) => t.startsWith('ai:')).map((t) => [t]);
+  for (const list of [what, years, ...smart]) {
     if (!list.length) continue;
     const parts = list.map(tagCondition);
     conds.push(`(${parts.map((p) => `(${p.sql})`).join(' OR ')})`);
@@ -114,7 +117,7 @@ export async function loadTags(scope: Scope): Promise<Tag[]> {
     .map((a) => ({ id: `album:${a.id}`, label: a.title, kind: 'album' as const, count: tagCount.get(`album:${a.id}`) ?? 0 }))
     .sort((a, b) => b.count - a.count);
   const aiTags: Tag[] = tagRows
-    .filter((r) => r.tag.startsWith('ai:'))
+    .filter((r) => r.tag.startsWith('ai:') && !AI_HIDDEN.has(r.tag.slice(3)))
     .map((r) => ({ id: r.tag, label: aiLabel(r.tag.slice(3)), kind: 'ai' as const, count: r.n }))
     .sort((a, b) => aiRank(a.id.slice(3)) - aiRank(b.id.slice(3)));
   const yearTags: Tag[] = yearRows.map((y) => ({ id: `year:${y.year}`, label: String(y.year), kind: 'year' as const, count: y.n }));
