@@ -12,6 +12,7 @@ import { CardButton, Sparkle, TopCard } from '../../src/components/TopCard';
 import { ShotThumb } from '../../src/components/ShotThumb';
 import { listShots } from '../../src/digicam/shots';
 import { useAuth } from '../../src/drive/auth';
+import { Envelope, SealingEnvelope } from '../../src/journal/Envelope';
 import { loadProfile, useProfile } from '../../src/profile/profile';
 import { dayKey, getNote, loadJournalWeek, loadOnThisDay, promptFor, saveNote } from '../../src/journal/journal';
 import { useDbQuery } from '../../src/library/useDbQuery';
@@ -147,6 +148,9 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
   const [note, setNote] = useState('');
   // A saved note is "sealed": folded away until you open it again.
   const [editing, setEditing] = useState(true);
+  // While true, the envelope animation plays (letter in, flap shut, wax seal).
+  const [sealing, setSealing] = useState(false);
+  const [wasDone, setWasDone] = useState(false);
   const pop = useSharedValue(1);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
@@ -160,11 +164,18 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
   const seal = async () => {
     const text = note.trim();
     if (!text) return;
-    const wasDone = week?.days.find((d) => d.today)?.done;
+    setWasDone(!!week?.days.find((d) => d.today)?.done);
     await saveNote(today, text);
     Keyboard.dismiss();
     LayoutAnimation.easeInEaseOut();
     setNote(text);
+    setSealing(true);
+  };
+
+  // After the envelope animation: fold it away into the sealed bar.
+  const sealed = () => {
+    LayoutAnimation.easeInEaseOut();
+    setSealing(false);
     setEditing(false);
     if (!wasDone) pop.set(withSequence(withSpring(1.6, { damping: 6 }), withSpring(1)));
   };
@@ -197,7 +208,9 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
             </View>
           ))}
         </View>
-        {editing ? (
+        {sealing ? (
+          <SealingEnvelope note={note} onDone={sealed} />
+        ) : editing ? (
           <View style={styles.entry}>
             <TextInput
               value={note}
@@ -223,7 +236,7 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
           </View>
         ) : (
           <View style={styles.sealed}>
-            <Ionicons name="mail" size={18} color={colors.brown} />
+            <Envelope width={30} />
             <Text style={styles.sealedText}>Sealed for today</Text>
             <Pressable onPress={reopen} hitSlop={8} style={styles.open} accessibilityLabel="Open today's note">
               <Text style={styles.openText}>Open</Text>
