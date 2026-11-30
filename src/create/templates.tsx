@@ -32,8 +32,10 @@ type Ctx = {
 
 const C = createContext<Ctx>({ u: 1, photos: [], texts: {}, editing: false });
 
-/** Slot colours while empty, from the layout sheet. */
-const PLACEHOLDER = ['#DF8282', '#D9C27A', '#9CCB78', '#72CC98', '#76C9D6', '#7E84D6', '#B67ED6', '#D67EAE', '#D6927E'];
+/** Slot colours while empty: warm sand tones from the Memora palette. */
+const PLACEHOLDER = ['#E3DCCD', '#D9D0BE', '#CFC4AF', '#E8E2D6', '#DDD5C5'];
+/** Slot number and + on an empty slot. */
+const PLACEHOLDER_INK = '#8F8370';
 
 type Box = { x?: number; y?: number; w: number; h: number };
 
@@ -62,8 +64,8 @@ function Slot({ i, x, y, w, h, r = 3, style }: Box & { i: number; r?: number; st
     />
   ) : (
     <View style={styles.center}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: number, color: '#fff' }}>{i + 1}</Text>
-      {editing ? <Ionicons name="add-circle" size={Math.max(16, number * 0.45)} color="#fff" /> : null}
+      <Text style={{ fontFamily: fonts.bold, fontSize: number, color: PLACEHOLDER_INK }}>{i + 1}</Text>
+      {editing ? <Ionicons name="add-circle" size={Math.max(16, number * 0.45)} color={PLACEHOLDER_INK} /> : null}
     </View>
   );
   if (!onSlot) return <View style={box}>{content}</View>;
