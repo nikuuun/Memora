@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TabHeader } from '../../src/components/TabHeader';
 import { Text, TextInput } from '../../src/components/Text';
 import { CardButton, Sparkle, TopCard } from '../../src/components/TopCard';
-import { WholeImage } from '../../src/components/WholeImage';
+import { ShotThumb } from '../../src/components/ShotThumb';
 import { listShots } from '../../src/digicam/shots';
 import { useAuth } from '../../src/drive/auth';
 import { loadProfile, useProfile } from '../../src/profile/profile';
@@ -136,7 +136,7 @@ function TodaysShots({ today }: { today: string }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shots} contentContainerStyle={styles.shotsRow}>
       {todays.map((s) => (
-        <WholeImage key={s.id} uri={s.developedUri} height={96} />
+        <ShotThumb key={s.id} uri={s.developedUri} height={120} />
       ))}
     </ScrollView>
   );

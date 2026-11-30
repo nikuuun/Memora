@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackTitle, TabHeader } from '../src/components/TabHeader';
 import { Text } from '../src/components/Text';
 import { Sparkle, TopCard } from '../src/components/TopCard';
-import { WholeImage } from '../src/components/WholeImage';
+import { ShotThumb } from '../src/components/ShotThumb';
 import { dayKey, loadEntry, loadJournalWeek, loadMonth, longestStreak, type MonthDay } from '../src/journal/journal';
 import { useDbQuery } from '../src/library/useDbQuery';
 import { colors, eyebrowStyle, fonts, radius, space } from '../src/theme';
@@ -123,7 +123,7 @@ export default function JournalScreen() {
           {entry?.shots.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shots} contentContainerStyle={{ gap: space.sm }}>
               {entry.shots.map((s) => (
-                <WholeImage key={s.id} uri={s.developedUri} height={150} />
+                <ShotThumb key={s.id} uri={s.developedUri} height={160} />
               ))}
             </ScrollView>
           ) : null}
