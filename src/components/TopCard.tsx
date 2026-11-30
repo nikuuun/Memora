@@ -24,6 +24,7 @@ export function TopCard({
   title,
   em,
   after,
+  aside,
   children,
   style,
 }: {
@@ -32,14 +33,19 @@ export function TopCard({
   em?: string;
   /** Text after the italic part, e.g. "?" */
   after?: string;
+  /** Short text on the right of the label row, e.g. today's date. */
+  aside?: string;
   children?: ReactNode;
   style?: ViewStyle;
 }) {
   return (
     <View style={[styles.card, style]}>
-      <View style={styles.label}>
-        <Sparkle />
-        <Text style={styles.labelText}>{label.toUpperCase()}</Text>
+      <View style={styles.labelRow}>
+        <View style={styles.label}>
+          <Sparkle />
+          <Text style={styles.labelText}>{label.toUpperCase()}</Text>
+        </View>
+        {aside ? <Text style={styles.labelText}>{aside.toUpperCase()}</Text> : null}
       </View>
       <Text style={styles.big}>
         {title}
@@ -69,6 +75,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: {
     alignSelf: 'flex-start',
     height: 24,

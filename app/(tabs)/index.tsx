@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutAnimation, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Keyboard, LayoutAnimation, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,7 +15,10 @@ import { useDbQuery } from '../../src/library/useDbQuery';
 import { PermissionGate } from '../../src/photos/PermissionGate';
 import { colors, fonts, radius, space, titleStyle } from '../../src/theme';
 
-/** Tallest a memory photo gets, as a multiple of the screen width (portrait photos). */
+/** Polaroid frame around "on this day" photos: side/top border and the deeper bottom (in points). */
+const FRAME = 10;
+const FRAME_BOTTOM = 52;
+/** Tallest a memory photo gets, as a multiple of the available width; taller photos get a narrower polaroid. */
 const MAX_TALL = 1.25;
 
 /** Home is today's journal page: the prompt and today's photos, a line about the day, then memories. */
@@ -47,7 +50,7 @@ function Home() {
   const now = new Date();
   const today = dayKey(now);
   const prompt = promptFor(now);
-  const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const date = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const journalY = useRef(0);
 
@@ -58,9 +61,11 @@ function Home() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.date}>{date}</Text>
+      <Text style={styles.tagline}>
+        Your memories, <Text style={styles.em}>beautifully told.</Text>
+      </Text>
 
-      <TopCard label="daily prompt" title={prompt.title} em={prompt.em} style={{ marginTop: space.md }}>
+      <TopCard label="daily prompt" aside={date} title={prompt.title} em={prompt.em} style={{ marginTop: space.lg }}>
         <CardButton label="Open camera  →" onPress={() => router.navigate('/camera')} />
       </TopCard>
       <TodaysShots today={today} />
@@ -98,6 +103,34 @@ function WholeImage({ uri, height, width, maxHeight }: { uri: string; height?: n
   );
 }
 
+/**
+ * A memory as a polaroid: the whole photo in a cream frame with a deep, empty
+ * bottom edge. The photo sets the frame's shape, so it always fills it; very
+ * tall photos get a narrower polaroid.
+ */
+function Polaroid({ uri, width }: { uri: string; width: number }) {
+  const [ratio, setRatio] = useState(4 / 3);
+  const maxPhotoH = (width - FRAME * 2) * MAX_TALL;
+  const photoW = Math.min(width - FRAME * 2, maxPhotoH * ratio);
+  const photoH = photoW / ratio;
+  return (
+    <View style={[styles.polaroid, { width: photoW + FRAME * 2 }]}>
+      <View style={{ width: photoW, height: photoH, borderRadius: 2, overflow: 'hidden' }}>
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={120}
+          onLoad={(e) => {
+            const r = e.source.width / e.source.height;
+            if (r && Number.isFinite(r)) setRatio(r);
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 /** Photos taken with the Memora camera today, whole, in a row under the prompt. */
 function TodaysShots({ today }: { today: string }) {
   const shots = useDbQuery(() => listShots(12), []);
@@ -115,23 +148,33 @@ function TodaysShots({ today }: { today: string }) {
 function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
   const week = useDbQuery(() => loadJournalWeek(), []);
   const [note, setNote] = useState('');
-  const [saved, setSaved] = useState('');
+  // A saved note is "sealed": folded away until you open it again.
+  const [editing, setEditing] = useState(true);
   const pop = useSharedValue(1);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
   useEffect(() => {
     getNote(today).then((n) => {
       setNote(n);
-      setSaved(n);
+      setEditing(!n);
     });
   }, [today]);
 
-  const save = async () => {
-    if (note.trim() === saved.trim()) return;
+  const seal = async () => {
+    const text = note.trim();
+    if (!text) return;
     const wasDone = week?.days.find((d) => d.today)?.done;
-    await saveNote(today, note);
-    setSaved(note);
-    if (!wasDone && note.trim()) pop.set(withSequence(withSpring(1.6, { damping: 6 }), withSpring(1)));
+    await saveNote(today, text);
+    Keyboard.dismiss();
+    LayoutAnimation.easeInEaseOut();
+    setNote(text);
+    setEditing(false);
+    if (!wasDone) pop.set(withSequence(withSpring(1.6, { damping: 6 }), withSpring(1)));
+  };
+
+  const reopen = () => {
+    LayoutAnimation.easeInEaseOut();
+    setEditing(true);
   };
 
   const streak = week?.streak ?? 0;
@@ -155,19 +198,39 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
             </View>
           ))}
         </View>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          onFocus={onFocus}
-          onBlur={save}
-          onSubmitEditing={save}
-          placeholder="One line about your day…"
-          placeholderTextColor={colors.muted}
-          returnKeyType="done"
-          maxLength={140}
-          style={styles.input}
-          accessibilityLabel="Today's journal note"
-        />
+        {editing ? (
+          <View style={styles.entry}>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              onFocus={onFocus}
+              onSubmitEditing={seal}
+              placeholder="One line about your day…"
+              placeholderTextColor={colors.muted}
+              returnKeyType="done"
+              maxLength={140}
+              style={styles.input}
+              accessibilityLabel="Today's journal note"
+            />
+            <Pressable
+              onPress={seal}
+              disabled={!note.trim()}
+              style={[styles.seal, !note.trim() && { opacity: 0.35 }]}
+              accessibilityLabel="Seal today's note"
+            >
+              <Ionicons name="lock-closed" size={14} color={colors.card} />
+              <Text style={styles.sealText}>Seal</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.sealed}>
+            <Ionicons name="mail" size={18} color={colors.brown} />
+            <Text style={styles.sealedText}>Sealed for today</Text>
+            <Pressable onPress={reopen} hitSlop={8} style={styles.open} accessibilityLabel="Open today's note">
+              <Text style={styles.openText}>Open</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </>
   );
@@ -206,7 +269,7 @@ function OnThisDay() {
             {(photos ?? []).map((p, i) => (
               // Only the current photo sets the height, so the row fits it exactly.
               <View key={p.id} style={{ width: pageWidth, height: i === page ? undefined : 1, alignItems: 'center' }}>
-                <WholeImage uri={p.uri} width={pageWidth} maxHeight={pageWidth * MAX_TALL} />
+                <Polaroid uri={p.uri} width={pageWidth} />
               </View>
             ))}
           </ScrollView>
@@ -237,7 +300,8 @@ const styles = StyleSheet.create({
     borderColor: colors.brown,
   },
   content: { paddingHorizontal: space.lg, paddingBottom: 40 },
-  date: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: colors.text },
+  tagline: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: colors.text },
+  em: { fontFamily: fonts.serifItalic, color: colors.brown },
 
   shots: { marginTop: space.md, marginHorizontal: -space.lg },
   shotsRow: { paddingHorizontal: space.lg, gap: space.sm },
@@ -247,6 +311,20 @@ const styles = StyleSheet.create({
   section: { fontFamily: fonts.serif, fontSize: 21, color: colors.text },
   sectionNote: { fontSize: 13, fontWeight: '600', color: colors.muted },
 
+  polaroid: {
+    paddingTop: FRAME,
+    paddingHorizontal: FRAME,
+    paddingBottom: FRAME_BOTTOM,
+    borderRadius: 6,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    shadowColor: '#25251F',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    marginVertical: 6,
+  },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#CFC6B3' },
   dotOn: { width: 18, backgroundColor: colors.text },
@@ -265,8 +343,32 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: 30, alignItems: 'center', gap: 4 },
   dayLetter: { fontSize: 10, fontWeight: '700', color: '#8F8A7E' },
-  input: {
+  entry: { flexDirection: 'row', gap: space.sm, marginTop: 10 },
+  seal: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: colors.text,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sealText: { fontSize: 14, fontWeight: '700', color: colors.card },
+  sealed: {
     marginTop: 10,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: colors.studio,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 14,
+  },
+  sealedText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.text },
+  open: { height: 44, paddingHorizontal: 14, justifyContent: 'center' },
+  openText: { fontSize: 14, fontWeight: '700', color: colors.brown },
+  input: {
+    flex: 1,
     height: 44,
     borderRadius: 10,
     backgroundColor: colors.surface,
