@@ -21,6 +21,18 @@ export function TabHeader({ title, right }: { title: ReactNode; right?: ReactNod
   );
 }
 
+/** Title with a back arrow, for screens pushed from a tab (Journal, Profile). */
+export function BackTitle({ title }: { title: string }) {
+  return (
+    <View style={styles.title}>
+      <Pressable onPress={() => router.back()} accessibilityLabel="Back" hitSlop={8} style={styles.back}>
+        <Ionicons name="chevron-back" size={26} color={colors.text} />
+      </Pressable>
+      <Text style={titleStyle}>{title}</Text>
+    </View>
+  );
+}
+
 /** The brown heart on Create, Clean and Shared. Opens the Roll until liking photos exists. */
 export function LikedButton() {
   return (
@@ -42,4 +54,5 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   heart: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  back: { width: 36, height: 44, justifyContent: 'center', marginLeft: -8 },
 });

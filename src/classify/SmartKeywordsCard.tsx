@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '../components/Text';
 import { colors, formatCount, radius, space } from '../theme';
@@ -51,8 +51,17 @@ export function SmartKeywordsCard() {
       <Text style={styles.status} numberOfLines={2}>
         {status}
       </Text>
-      {/* Turning off also removes every AI tag from this phone. */}
-      <Pressable style={styles.secondary} onPress={() => void clearSmartKeywords()} hitSlop={4}>
+      {/* Turning off also removes every AI tag from this phone, so ask first. Profile can turn it back on. */}
+      <Pressable
+        style={styles.secondary}
+        onPress={() =>
+          Alert.alert('Turn off smart keywords?', 'This removes the keywords it found. You can turn it back on in Profile.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Turn off', style: 'destructive', onPress: () => void clearSmartKeywords() },
+          ])
+        }
+        hitSlop={4}
+      >
         <Text style={styles.secondaryText}>Turn off</Text>
       </Pressable>
     </View>

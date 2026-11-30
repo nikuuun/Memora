@@ -9,7 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TabHeader } from '../../src/components/TabHeader';
 import { Text, TextInput } from '../../src/components/Text';
 import { CardButton, Sparkle, TopCard } from '../../src/components/TopCard';
+import { WholeImage } from '../../src/components/WholeImage';
 import { listShots } from '../../src/digicam/shots';
+import { useAuth } from '../../src/drive/auth';
+import { loadProfile, useProfile } from '../../src/profile/profile';
 import { dayKey, getNote, loadJournalWeek, loadOnThisDay, promptFor, saveNote } from '../../src/journal/journal';
 import { useDbQuery } from '../../src/library/useDbQuery';
 import { PermissionGate } from '../../src/photos/PermissionGate';
@@ -32,17 +35,31 @@ export default function HomeScreen() {
             <Sparkle size={16} />
           </View>
         }
-        right={
-          // Profile screen comes with the journal (step 5).
-          <View style={styles.avatar} accessible accessibilityLabel="Profile, coming soon">
-            <Ionicons name="person" size={18} color={colors.muted} />
-          </View>
-        }
+        right={<ProfileButton />}
       />
       <PermissionGate>
         <Home />
       </PermissionGate>
     </SafeAreaView>
+  );
+}
+
+/** Your profile photo (or your Google photo, or a person icon), ringed in brown. Opens Profile. */
+function ProfileButton() {
+  const google = useAuth((s) => s.account?.picture);
+  const mine = useProfile((s) => s.photo);
+  const picture = mine || google;
+  useEffect(() => {
+    if (!useProfile.getState().loaded) void loadProfile();
+  }, []);
+  return (
+    <Pressable onPress={() => router.push('/profile')} hitSlop={6} accessibilityLabel="Your profile" style={styles.avatar}>
+      {picture ? (
+        <Image source={{ uri: picture }} style={StyleSheet.absoluteFill} />
+      ) : (
+        <Ionicons name="person" size={18} color={colors.muted} />
+      )}
+    </Pressable>
   );
 }
 
@@ -80,26 +97,6 @@ function Home() {
 
       <OnThisDay />
     </ScrollView>
-  );
-}
-
-/** An image shown whole, at its own shape, `height` points tall (or `width` wide). */
-function WholeImage({ uri, height, width, maxHeight }: { uri: string; height?: number; width?: number; maxHeight?: number }) {
-  const [ratio, setRatio] = useState<number | null>(null);
-  const style = width
-    ? { width, height: Math.min(ratio ? width / ratio : width, maxHeight ?? Infinity) }
-    : { height: height!, width: height! * (ratio ?? 0.75) };
-  return (
-    <Image
-      source={{ uri }}
-      style={[styles.whole, style]}
-      contentFit="contain"
-      transition={120}
-      onLoad={(e) => {
-        const r = e.source.width / e.source.height;
-        if (r && Number.isFinite(r) && r !== ratio) setRatio(r);
-      }}
-    />
   );
 }
 
@@ -183,9 +180,11 @@ function Journal({ today, onFocus }: { today: string; onFocus: () => void }) {
     <>
       <View style={styles.sectionRow}>
         <Text style={styles.section}>Journal</Text>
-        <Text style={[styles.sectionNote, streak > 0 && { color: colors.brown }]}>
-          {streak > 0 ? `${streak}-day streak` : 'Start a streak'}
-        </Text>
+        <Pressable onPress={() => router.push('/journal')} hitSlop={10} accessibilityLabel="Open your journal">
+          <Text style={[styles.sectionNote, streak > 0 && { color: colors.brown }]}>
+            {streak > 0 ? `${streak}-day streak  →` : 'Your journal  →'}
+          </Text>
+        </Pressable>
       </View>
       <View style={styles.journal}>
         <View style={styles.week}>
@@ -298,6 +297,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.brown,
+    overflow: 'hidden',
   },
   content: { paddingHorizontal: space.lg, paddingBottom: 40 },
   tagline: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: colors.text },
@@ -305,7 +305,6 @@ const styles = StyleSheet.create({
 
   shots: { marginTop: space.md, marginHorizontal: -space.lg },
   shotsRow: { paddingHorizontal: space.lg, gap: space.sm },
-  whole: { borderRadius: radius.md, backgroundColor: colors.surface },
 
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 8 },
   section: { fontFamily: fonts.serif, fontSize: 21, color: colors.text },

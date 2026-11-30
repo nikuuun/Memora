@@ -168,12 +168,7 @@ function Digicam() {
         <TopButton label={s.dateStamp ? 'Date stamp on' : 'Date stamp off'} onPress={() => s.set({ dateStamp: !s.dateStamp })}>
           <Text style={[styles.dateBtn, s.dateStamp && { color: ACTIVE, borderColor: ACTIVE }]}>DATE</Text>
         </TopButton>
-        <TopButton
-          label={s.shutterSound ? 'Shutter sound on' : 'Shutter sound off'}
-          onPress={() => s.set({ shutterSound: !s.shutterSound })}
-        >
-          <Ionicons name={s.shutterSound ? 'volume-high-outline' : 'volume-mute-outline'} size={22} color={colors.text} />
-        </TopButton>
+        {/* Shutter sound is a setting in Profile. */}
       </View>
 
       {/* Viewfinder */}

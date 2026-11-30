@@ -1,4 +1,5 @@
 import { getDb } from '../db/db';
+import { listShotsBetween } from '../digicam/shots';
 import { useLibrary } from '../library/store';
 
 /**
@@ -76,6 +77,59 @@ export async function loadJournalWeek(now = new Date()): Promise<JournalWeek> {
     cursor.setDate(cursor.getDate() - 1);
   }
   return { days, streak };
+}
+
+/** Longest run of journaled days ever (within the last ~year). */
+export async function longestStreak(): Promise<number> {
+  const days = [...(await journaledDays())].sort();
+  let best = 0;
+  let run = 0;
+  let prev: Date | null = null;
+  for (const key of days) {
+    const d = new Date(`${key}T12:00:00`);
+    run = prev && Math.round((d.getTime() - prev.getTime()) / 86_400_000) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  return best;
+}
+
+export type MonthDay = { day: string; date: number; note: boolean; photo: string | null };
+
+/** Every day of a month (month 0-11) with whether it has a note and its newest Memora shot. */
+export async function loadMonth(year: number, month: number): Promise<MonthDay[]> {
+  const db = await getDb();
+  const from = new Date(year, month, 1).getTime();
+  const to = new Date(year, month + 1, 1).getTime();
+  const prefix = `${year}-${pad(month + 1)}-`;
+  const [notes, shots] = await Promise.all([
+    db.getAllAsync<{ day: string }>('SELECT day FROM journal WHERE day LIKE ?', `${prefix}%`),
+    listShotsBetween(from, to),
+  ]);
+  const withNote = new Set(notes.map((n) => n.day));
+  const photo = new Map<string, string>();
+  for (const s of shots) {
+    const key = dayKey(new Date(s.created));
+    if (!photo.has(key)) photo.set(key, s.developedUri); // newest first
+  }
+  const count = new Date(year, month + 1, 0).getDate();
+  return Array.from({ length: count }, (_, i) => {
+    const day = `${prefix}${pad(i + 1)}`;
+    return { day, date: i + 1, note: withNote.has(day), photo: photo.get(day) ?? null };
+  });
+}
+
+/** One day's entry: its note and every Memora shot taken that day. */
+export async function loadEntry(day: string) {
+  const start = new Date(`${day}T00:00:00`).getTime();
+  const [note, shots] = await Promise.all([getNote(day), listShotsBetween(start, start + 86_400_000)]);
+  return { note, shots };
+}
+
+export async function countNotes() {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM journal');
+  return row?.n ?? 0;
 }
 
 export type DayPhoto = { id: string; uri: string; created: number; year: number; width: number; height: number };

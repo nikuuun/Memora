@@ -156,6 +156,19 @@ export async function listShots(limit?: number) {
   return rows.map(toShot);
 }
 
+/** Shots taken in [from, to) (ms), newest first. */
+export async function listShotsBetween(from: number, to: number) {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ShotRow>('SELECT * FROM shots WHERE created >= ? AND created < ? ORDER BY created DESC', from, to);
+  return rows.map(toShot);
+}
+
+export async function countShots() {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM shots');
+  return row?.n ?? 0;
+}
+
 export async function getShot(id: string) {
   const db = await getDb();
   const row = await db.getFirstAsync<ShotRow>('SELECT * FROM shots WHERE id = ?', id);
